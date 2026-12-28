@@ -6,9 +6,11 @@ import {
   announcement,
   expectOptions,
   filterButton,
+  filterGroup,
   filterOption,
   filterPanel,
   modelLinks,
+  openFilter,
   removeChip,
   resultCount,
   searchFor,
@@ -348,5 +350,171 @@ test.describe("on a narrow window, the button of the filter drawer", () => {
     await filterButton(page).click();
 
     await expect(showButton(page, "Resultate anzeigen")).toBeVisible();
+  });
+});
+
+const element = (page, name) => page.getByRole("checkbox", { name, exact: true });
+const ownText = (page) => page.getByRole("textbox", { name: "Eigener Text" });
+const applyButton = (page) => page.getByRole("button", { name: "Text anwenden" });
+const clearTextButton = (page) => page.getByRole("button", { name: "Text löschen" });
+
+const firstElements = ["Externer Katalog", "Implikation (=>)", "EXISTENCE CONSTRAINT", "BAG OF"];
+const otherElements = ["LIST OF", "MANDATORY CONSTRAINT", "SET CONSTRAINT", "REFERENCE TO", "UNIT", "VIEW", "FUNCTION"];
+
+test.describe("the group «Im Modelltext»", () => {
+  let requests;
+
+  test.beforeEach(async ({ page }) => {
+    requests = await mockApi(page, answerFourModels);
+    await page.goto("/?query=Wasser");
+    await openFilter(page);
+  });
+
+  test("offers four language elements first, all on request, none with a number", async ({ page }) => {
+    await expectOptions(page, "Im Modelltext", firstElements);
+
+    await filterGroup(page, "Im Modelltext").getByRole("button", { name: "Alle 11 anzeigen" }).click();
+
+    await expectOptions(page, "Im Modelltext", [...firstElements, ...otherElements]);
+    await expect(element(page, "LIST OF")).toBeFocused();
+    await element(page, "VIEW").check();
+    await filterGroup(page, "Im Modelltext").getByRole("button", { name: "Weniger anzeigen" }).click();
+    await expectOptions(page, "Im Modelltext", [...firstElements, "VIEW"]);
+  });
+
+  test("filters by any of the ticked elements", async ({ page }) => {
+    await element(page, "Implikation (=>)").check();
+    await expect(resultCount(page)).toHaveText("4 Modelle gefunden");
+    await element(page, "BAG OF").check();
+
+    await expect(page).toHaveURL(/\/\?query=Wasser&languageElement=implication&languageElement=bag-of$/);
+    await expect.poll(() => requests.code.at(-1).getAll("text")).toEqual(["CONSTRAINT =>", "BAG OF"]);
+    await expect(filterPanel(page).getByRole("button", { name: "Im Modelltext, 2 ausgewählt" })).toBeVisible();
+  });
+
+  test("applies an own text with Enter, keeps it in the field and replaces it with the button", async ({ page }) => {
+    await ownText(page).fill("  [Units.cm ");
+    expect(requests.code).toHaveLength(0);
+    await ownText(page).press("Enter");
+
+    await expect(page).toHaveURL(/\/\?query=Wasser&modelText=%5BUnits\.cm$/);
+    await expect(ownText(page)).toHaveValue("[Units.cm");
+    await expect(ownText(page)).toBeFocused();
+    await expect(resultCount(page)).toHaveText("4 Modelle gefunden");
+
+    await ownText(page).fill("BAG");
+    await applyButton(page).click();
+
+    await expect(page).toHaveURL(/\/\?query=Wasser&modelText=BAG$/);
+    await page.reload();
+    await expect(ownText(page)).toHaveValue("BAG");
+  });
+
+  test("removes the own text with its button and with an empty field", async ({ page }) => {
+    await expect(clearTextButton(page)).toHaveCount(0);
+    await ownText(page).fill("BAG");
+    await ownText(page).press("Enter");
+    await expect(page).toHaveURL(/modelText=BAG$/);
+
+    await clearTextButton(page).click();
+
+    await expect(page).toHaveURL(/\/\?query=Wasser$/);
+    await expect(ownText(page)).toHaveValue("");
+    await expect(ownText(page)).toBeFocused();
+
+    await ownText(page).fill("BAG");
+    await ownText(page).press("Enter");
+    await expect(page).toHaveURL(/modelText=BAG$/);
+    await ownText(page).fill("");
+    await ownText(page).press("Enter");
+    await expect(page).toHaveURL(/\/\?query=Wasser$/);
+  });
+
+  test("stays on the result page when the applied text does not change", async ({ page }) => {
+    await page.goto("/?query=Wasser&page=2");
+    await openFilter(page);
+
+    await ownText(page).press("Enter");
+    await ownText(page).fill("BAG");
+    await clearTextButton(page).click();
+
+    await expect(ownText(page)).toHaveValue("");
+    await expect(page).toHaveURL(/\/\?query=Wasser&page=2$/);
+  });
+
+  test("refuses a text that is too short and leaves the applied one as it was", async ({ page }) => {
+    await ownText(page).fill("BAG");
+    await ownText(page).press("Enter");
+    await expect(page).toHaveURL(/modelText=BAG$/);
+
+    await ownText(page).fill("=");
+    await ownText(page).press("Enter");
+
+    await expect(ownText(page)).toHaveAccessibleDescription("Mindestens 2 Zeichen eingeben.");
+    await expect(ownText(page)).toHaveAttribute("aria-invalid", "true");
+    await expect(page).toHaveURL(/modelText=BAG$/);
+
+    await ownText(page).fill("=>");
+    await expect(ownText(page)).toHaveAccessibleDescription("");
+    await expect(ownText(page)).toHaveAttribute("aria-invalid", "false");
+  });
+
+  test("empties the field when a chip or a reset removes the text, also one not applied yet", async ({ page }) => {
+    await ownText(page).fill("BAG");
+    await ownText(page).press("Enter");
+    await ownText(page).fill("BAG OF TEXT");
+    await removeChip(page, "Im Modelltext BAG").click();
+    await expect(ownText(page)).toHaveValue("");
+
+    await element(page, "BAG OF").check();
+    await ownText(page).fill("LIST");
+    await filterPanel(page).getByRole("button", { name: "Alle zurücksetzen" }).click();
+
+    await expect(ownText(page)).toHaveValue("");
+    await expect(page).toHaveURL(/\/\?query=Wasser$/);
+  });
+
+  test("shows the filter again on the way back from a model", async ({ page }) => {
+    await ownText(page).fill("BAG");
+    await ownText(page).press("Enter");
+    await expect(resultCount(page)).toHaveText("4 Modelle gefunden");
+
+    await modelLinks(page).first().click();
+    await page.getByRole("link", { name: "Zurück zur Suche" }).click();
+
+    await expect(ownText(page)).toHaveValue("BAG");
+    await expect(resultCount(page)).toHaveText("4 Modelle gefunden");
+    expect(requests.code).toHaveLength(1);
+  });
+});
+
+test.describe("in a narrow window", () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  test("applies an own text in the drawer and returns the focus to its button", async ({ page }) => {
+    await mockApi(page, answerFourModels);
+    await page.goto("/?query=Wasser");
+    await openFilter(page);
+
+    await ownText(page).fill("BAG");
+    await ownText(page).press("Enter");
+    await filterPanel(page).getByRole("button", { name: "4 Modelle anzeigen" }).click();
+
+    await expect(filterPanel(page)).toHaveCount(0);
+    await expect(filterButton(page)).toBeFocused();
+    await expect(resultCount(page)).toHaveText("4 Modelle gefunden");
+  });
+});
+
+test.describe("in French", () => {
+  test.use({ locale: "fr" });
+
+  test("names the group, its field and its suggestions", async ({ page }) => {
+    await mockApi(page);
+    await page.goto("/?query=Wasser");
+
+    await expect(page.getByRole("region", { name: "Dans le texte du modèle" })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Texte libre" })).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: "Catalogue externe" })).toBeVisible();
   });
 });

@@ -26,7 +26,7 @@ test.describe("on a wide window", () => {
     const headingBox = await resultCount(page).boundingBox();
     expect(sidebarBox.x + sidebarBox.width).toBeLessThanOrEqual(headingBox.x);
 
-    for (const group of ["Modellablagen", "Herausgeber", "Schemasprache", "Zuletzt aktualisiert"]) {
+    for (const group of ["Modellablagen", "Herausgeber", "Schemasprache", "Im Modelltext", "Zuletzt aktualisiert"]) {
       await expect(groupHeader(page, group)).toHaveAttribute("aria-expanded", "true");
     }
     await expect(groupHeader(page, "Referenzierte Modelle")).toHaveAttribute("aria-expanded", "false");

@@ -52,7 +52,8 @@ export const countHits = (options, term) =>
  * `keptValues` show in addition.
  */
 export function shortListOf(options, limit, keptValues) {
-  const withModels = options.filter(({ count }) => count > 0);
+  // An option whose number is not known counts as one with models.
+  const withModels = options.filter(({ count }) => count !== 0);
   const withoutModels = options.filter(({ count }) => count === 0);
   const places = new Set([...withModels, ...withoutModels].slice(0, limit));
   return options.filter(

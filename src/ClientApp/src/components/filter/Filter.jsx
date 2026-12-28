@@ -8,6 +8,7 @@ import { SearchParams } from "../SearchParams";
 import { readPreference, storePreference } from "../storedPreference";
 import { HitKindFilter } from "./HitKindFilter";
 import { IssuerFilter } from "./IssuerFilter";
+import { ModelTextFilter } from "./ModelTextFilter";
 import { ReferencedModelFilter } from "./ReferencedModelFilter";
 import { RepositoryFilter } from "./RepositoryFilter";
 import {
@@ -175,6 +176,14 @@ export function Filter({
           selected={filter.schemaLanguages}
           counts={counts.schemaLanguages}
           onChange={changeParam(ResultFilterParams.SchemaLanguages)}
+        />
+        <ModelTextFilter
+          key={`modelText ${resetCount}`}
+          {...groupProps("modelText")}
+          selected={filter.languageElements}
+          modelText={filter.modelText}
+          onElementsChange={changeParam(ResultFilterParams.LanguageElements)}
+          onTextChange={changeParam(ResultFilterParams.ModelText)}
         />
         <UpdatedFilter
           {...groupProps("updated")}
