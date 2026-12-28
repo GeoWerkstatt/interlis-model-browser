@@ -72,6 +72,7 @@ public static class RepoBrowserContextExtensions
             .RuleFor(m => m.FurtherInformation, f => f.Lorem.Sentence())
             .RuleFor(m => m.ModelRepository, f => f.PickRandom(repositories))
             .RuleFor(m => m.IsDependOnModelResult, _ => false)
+            .RuleFor(m => m.IsTranslationResult, _ => false)
             .RuleFor(m => m.Title, f => f.Random.Words(5))
             .RuleFor(m => m.CatalogueFiles, _ => new List<string>())
             .RuleFor(m => m.FileContent, f => f.PickRandom(interlisFiles));

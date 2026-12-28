@@ -53,6 +53,13 @@ public class Model
     [NotMapped]
     public bool? IsDependOnModelResult { get; set; } = false;
 
+    /// <summary>
+    /// Gets or sets a value indicating whether the model was found only because it is a translation of a model that matched the search.
+    /// <see cref="IsDependOnModelResult"/> is <c>true</c> for these models too.
+    /// </summary>
+    [NotMapped]
+    public bool IsTranslationResult { get; set; }
+
     [NotMapped]
     public List<string> CatalogueFiles { get; set; }
 

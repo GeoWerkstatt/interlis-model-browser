@@ -11,6 +11,27 @@ namespace ModelRepoBrowser.Search;
 /// </summary>
 public sealed class ModelSearch
 {
+    /// <summary>
+    /// The referenced models that a search looks at.
+    /// </summary>
+    private enum ReferencedModels
+    {
+        /// <summary>
+        /// No referenced models.
+        /// </summary>
+        None,
+
+        /// <summary>
+        /// The original of a translation (<see cref="Model.TranslationOf"/>).
+        /// </summary>
+        Original,
+
+        /// <summary>
+        /// Every referenced model (<see cref="Model.DependsOnModel"/>), which includes the original.
+        /// </summary>
+        All,
+    }
+
     // Every EF.Functions.ILike call passes it: without an escape character Npgsql emits ESCAPE '', which turns off the escaping of user input (%, _ and \ would act as wildcards).
     private const string EscapeCharacter = @"\";
 
@@ -66,18 +87,19 @@ public sealed class ModelSearch
     {
         ArgumentNullException.ThrowIfNull(models);
 
-        return ModelIdsMatching(models, includeReferencedModels: true);
+        return ModelIdsMatching(models, ReferencedModels.All);
     }
 
     /// <summary>
-    /// Returns the ids among <paramref name="foundModelIds"/> of the models found only because of their referenced models:
-    /// without matches on <see cref="Model.DependsOnModel"/>, <see cref="MatchingModelIds"/> would not find them.
-    /// The database applies the same rules as <see cref="MatchingModelIds"/>, so both always agree.
+    /// Tells for each of the found models why the input finds it. The database applies the same rules as
+    /// <see cref="MatchingModelIds"/>, but looks at none of the referenced models, and then at the original of a
+    /// translation only, so the kinds always agree with what the search finds.
     /// </summary>
     /// <param name="models">The models that <see cref="MatchingModelIds"/> searched.</param>
     /// <param name="foundModelIds">The ids of the models that <see cref="MatchingModelIds"/> found.</param>
-    /// <param name="cancellationToken">Cancels the query.</param>
-    public async Task<IReadOnlySet<int>> ModelIdsFoundOnlyViaReferencedModelsAsync(IQueryable<Model> models, IReadOnlyCollection<int> foundModelIds, CancellationToken cancellationToken)
+    /// <param name="cancellationToken">Cancels the queries.</param>
+    /// <returns>The kind of hit for each of the <paramref name="foundModelIds"/>.</returns>
+    public async Task<IReadOnlyDictionary<int, HitKind>> HitKindsAsync(IQueryable<Model> models, IReadOnlyCollection<int> foundModelIds, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(models);
         ArgumentNullException.ThrowIfNull(foundModelIds);
@@ -85,15 +107,32 @@ public sealed class ModelSearch
         // Without terms every model is found without its referenced models, so none needs checking.
         if (!HasTerms)
         {
-            return new HashSet<int>();
+            return foundModelIds.ToDictionary(id => id, _ => HitKind.Direct);
         }
 
-        var candidateIds = foundModelIds.ToArray();
-        var foundWithoutReferencedModels = await ModelIdsMatching(models.Where(m => candidateIds.Contains(m.Id)), includeReferencedModels: false)
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
+        var direct = await FoundWith(ReferencedModels.None).ConfigureAwait(false);
+        var directOrTranslation = await FoundWith(ReferencedModels.Original).ConfigureAwait(false);
 
-        return foundModelIds.Except(foundWithoutReferencedModels).ToHashSet();
+        return foundModelIds.ToDictionary(id => id, KindOf);
+
+        async Task<HashSet<int>> FoundWith(ReferencedModels referencedModels)
+        {
+            var candidateIds = foundModelIds.ToArray();
+            var ids = await ModelIdsMatching(models.Where(m => candidateIds.Contains(m.Id)), referencedModels)
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false);
+            return ids.ToHashSet();
+        }
+
+        HitKind KindOf(int id)
+        {
+            if (direct.Contains(id))
+            {
+                return HitKind.Direct;
+            }
+
+            return directOrTranslation.Contains(id) ? HitKind.Translation : HitKind.Reference;
+        }
     }
 
     /// <summary>
@@ -134,13 +173,15 @@ public sealed class ModelSearch
         return referencedModelLists.SelectMany(names => names).Distinct(StringComparer.Ordinal).ToList();
     }
 
-    private static Expression<Func<Model, bool>> MatchesTerm(TermMatch term, bool includeReferencedModels)
+    private static Expression<Func<Model, bool>> MatchesTerm(TermMatch term, ReferencedModels referencedModels)
     {
         var patterns = term.UnaccentedPatterns.Contains;
         var exactPatterns = term.UnaccentedPatterns.Exact;
         var umlautPatterns = term.UmlautPatterns.Contains;
         var umlautExactPatterns = term.UmlautPatterns.Exact;
         var catalogModelNames = term.CatalogModelNames;
+        var matchesAnyReference = referencedModels == ReferencedModels.All;
+        var matchesOriginal = referencedModels == ReferencedModels.Original;
 
         return m =>
             patterns.Any(p => EF.Functions.ILike(EF.Functions.Unaccent(m.Name), p, EscapeCharacter))
@@ -156,18 +197,24 @@ public sealed class ModelSearch
             || catalogModelNames.Contains(m.Name)
             || m.Tags.Any(tag => exactPatterns.Any(p => EF.Functions.ILike(EF.Functions.Unaccent(tag), p, EscapeCharacter))
                 || umlautExactPatterns.Any(p => EF.Functions.ILike(tag, p, EscapeCharacter)))
-            || (includeReferencedModels && m.DependsOnModel.Any(reference => exactPatterns.Any(p => EF.Functions.ILike(EF.Functions.Unaccent(reference), p, EscapeCharacter))
-                || umlautExactPatterns.Any(p => EF.Functions.ILike(reference, p, EscapeCharacter))));
+            || (matchesAnyReference && m.DependsOnModel.Any(reference => exactPatterns.Any(p => EF.Functions.ILike(EF.Functions.Unaccent(reference), p, EscapeCharacter))
+                || umlautExactPatterns.Any(p => EF.Functions.ILike(reference, p, EscapeCharacter))))
+            || (matchesOriginal && m.TranslationOf != null
+                && (exactPatterns.Any(p => EF.Functions.ILike(EF.Functions.Unaccent(m.TranslationOf), p, EscapeCharacter))
+                    || umlautExactPatterns.Any(p => EF.Functions.ILike(m.TranslationOf, p, EscapeCharacter))));
     }
 
-    private IQueryable<int> ModelIdsMatching(IQueryable<Model> models, bool includeReferencedModels)
+    private IQueryable<int> ModelIdsMatching(IQueryable<Model> models, ReferencedModels referencedModels)
     {
-        var modelsMatchingAllTerms = terms.Aggregate(models, (query, term) => query.Where(MatchesTerm(term, includeReferencedModels)));
+        var modelsMatchingAllTerms = terms.Aggregate(models, (query, term) => query.Where(MatchesTerm(term, referencedModels)));
 
         var pattern = wholeInputPattern;
+        var matchesAnyReference = referencedModels == ReferencedModels.All;
+        var matchesOriginal = referencedModels == ReferencedModels.Original;
         var modelsMatchingWholeInput = models.Where(m =>
             m.Tags.Any(tag => EF.Functions.ILike(EF.Functions.Unaccent(tag), pattern, EscapeCharacter))
-            || (includeReferencedModels && m.DependsOnModel.Any(reference => EF.Functions.ILike(EF.Functions.Unaccent(reference), pattern, EscapeCharacter))));
+            || (matchesAnyReference && m.DependsOnModel.Any(reference => EF.Functions.ILike(EF.Functions.Unaccent(reference), pattern, EscapeCharacter)))
+            || (matchesOriginal && m.TranslationOf != null && EF.Functions.ILike(EF.Functions.Unaccent(m.TranslationOf), pattern, EscapeCharacter)));
 
         return modelsMatchingAllTerms.Select(m => m.Id).Union(modelsMatchingWholeInput.Select(m => m.Id));
     }

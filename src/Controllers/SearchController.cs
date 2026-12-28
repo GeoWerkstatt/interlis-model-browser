@@ -84,12 +84,13 @@ public class SearchController : ControllerBase
         var repositories = await SearchRepositories(search, issuers, schemaLanguages, dependsOnModels, publishedFrom, publishedTo, cancellationToken).ConfigureAwait(false);
 
         var foundModels = repositories.Values.SelectMany(r => r.Models).ToList();
-        var modelIdsFoundOnlyViaReferencedModels = await search
-            .ModelIdsFoundOnlyViaReferencedModelsAsync(context.Models, foundModels.Select(m => m.Id).ToList(), cancellationToken)
+        var hitKinds = await search
+            .HitKindsAsync(context.Models, foundModels.Select(m => m.Id).ToList(), cancellationToken)
             .ConfigureAwait(false);
         foreach (var model in foundModels)
         {
-            model.IsDependOnModelResult = modelIdsFoundOnlyViaReferencedModels.Contains(model.Id);
+            model.IsDependOnModelResult = hitKinds[model.Id] != HitKind.Direct;
+            model.IsTranslationResult = hitKinds[model.Id] == HitKind.Translation;
         }
 
         // Create repository tree
