@@ -63,15 +63,38 @@ public class CodeMatcherTest
         Assert.HasCount(1, Find("a : 1 [Units.m]; b;", "[Units.m];"));
     }
 
+    [TestMethod]
+    public void TermDoesNotCrossASemicolon()
+    {
+        Assert.IsEmpty(Find("a; b", "\"a; b\""));
+    }
+
     // A scan whose time grows with the square of the length takes minutes on these.
     [TestMethod]
     [Timeout(10_000)]
-    [DataRow("BAG OF ", DisplayName = "One statement without an end")]
-    [DataRow("BAG OF;", DisplayName = "Many statements")]
-    [DataRow("/* BAG ", DisplayName = "Unterminated comments")]
-    public void ReadsLargeFileInLinearTime(string unit)
+    [DataRow("BAG OF ", 2, DisplayName = "One statement without an end")]
+    [DataRow("BAG OF;", 142_858, DisplayName = "Many statements")]
+    [DataRow("/* BAG ", 1, DisplayName = "Unterminated comments")]
+    public void ReadsLargeFileInLinearTime(string unit, int expectedCount)
     {
-        Find(string.Concat(Enumerable.Repeat(unit, 1_000_000 / unit.Length)), "BAG OF", "\"BAG OF\"");
+        var content = "BAG OF;" + string.Concat(Enumerable.Repeat(unit, 1_000_000 / unit.Length));
+
+        Assert.HasCount(expectedCount, Find(content, "BAG OF", "\"BAG OF\""));
+    }
+
+    // Keeping the occurrences of every term of every search text takes hundreds of megabytes on this.
+    [TestMethod]
+    [Timeout(10_000)]
+    public void ReadsManyTermsAtTheSamePlacesWithoutKeepingThemApart()
+    {
+        var statement = string.Concat(Enumerable.Repeat("bags ", 199)) + "bag;";
+        var content = string.Concat(Enumerable.Repeat(statement, 1_000_000 / statement.Length));
+        var texts = Enumerable.Repeat("bags bag ags ba ag gs b a g s", CodeSearchText.MaxCount).ToArray();
+
+        var matches = Find(content, texts);
+
+        Assert.HasCount(1_000_000 / statement.Length, matches);
+        Assert.HasCount(200, matches[0].Ranges);
     }
 
     private static IReadOnlyList<CodeMatch> Find(string content, params string[] texts)

@@ -39,6 +39,15 @@ public class CodeSearchTextTest
     }
 
     [TestMethod]
+    public void GivesTermsThatDifferOnlyInIgnoredCaseTheSamePattern()
+    {
+        Assert.AreEqual(PatternOf("catalogueobjects"), PatternOf("CatalogueObjects"));
+        Assert.AreNotEqual(PatternOf("set"), PatternOf("SET"));
+
+        static string PatternOf(string input) => Parse(input).Terms.Single().Pattern.ToString();
+    }
+
+    [TestMethod]
     [DataRow(null, DisplayName = "Null")]
     [DataRow("", DisplayName = "Empty")]
     [DataRow(" a ", DisplayName = "One character")]

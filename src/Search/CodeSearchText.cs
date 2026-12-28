@@ -85,6 +85,10 @@ internal sealed partial class CodeSearchText
             .ToList();
     }
 
+    // Matches the same text with case ignored, so terms that differ only in such letters share one pattern. Character by
+    // character, as case is not ignored beyond the basic multilingual plane.
+    private static string LowerCased(string literal) => string.Concat(literal.Select(char.ToLowerInvariant));
+
     // .NET expects trusted patterns. The input only adds escaped literals here, and its length is limited. A pattern
     // consists of literals, \b and atomic whitespace, so the default engine matches in at most term length times code
     // length: whitespace is never given back. RegexOptions.NonBacktracking would need seconds and gigabytes to build
@@ -100,7 +104,7 @@ internal sealed partial class CodeSearchText
 
             return part.Groups["word"].Success && InterlisKeywords.Contains(part.Value)
                 ? $@"\b{part.Value}\b"
-                : $"(?i:{Regex.Escape(part.Value)})";
+                : $"(?i:{Regex.Escape(LowerCased(part.Value))})";
         });
 
         return new Regex(pattern, RegexOptions.CultureInvariant);
