@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { Card, CardContent, CardHeader, IconButton, Tooltip, Typography } from "@mui/material";
 import ContentCopyRoundedIcon from "@mui/icons-material/ContentCopyRounded";
 import { useTranslation } from "react-i18next";
+import { InterlisCode } from "./InterlisCode";
 import { tokenizeInterlis } from "./interlisSyntax";
 
 // How long the confirmation of a copy stays visible.
@@ -40,6 +41,7 @@ export function ModelPreview({ fileName, content }) {
  */
 function Code({ content, labelledBy }) {
   const lineNumbers = useMemo(() => lineNumbersOf(content), [content]);
+  const tokens = useMemo(() => tokenizeInterlis(content), [content]);
   return (
     <CardContent role="region" aria-labelledby={labelledBy} tabIndex={0}>
       <div data-code>
@@ -47,28 +49,12 @@ function Code({ content, labelledBy }) {
           {lineNumbers}
         </div>
         <pre>
-          <InterlisCode source={content} />
+          <code>
+            <InterlisCode tokens={tokens} />
+          </code>
         </pre>
       </div>
     </CardContent>
-  );
-}
-
-/** `source` with each token the theme colors in a span marked data-token with its kind. */
-function InterlisCode({ source }) {
-  const tokens = useMemo(() => tokenizeInterlis(source), [source]);
-  return (
-    <code>
-      {tokens.map((token, index) =>
-        token.kind ? (
-          <span key={index} data-token={token.kind}>
-            {token.text}
-          </span>
-        ) : (
-          token.text
-        ),
-      )}
-    </code>
   );
 }
 

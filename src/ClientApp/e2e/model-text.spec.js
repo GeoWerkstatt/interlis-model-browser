@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { codeFile, codeResult } from "./fixtures/codeResult.js";
+import { codeFile, codeResult, constraintSnippet } from "./fixtures/codeResult.js";
 import { searchResult } from "./fixtures/searchResult.js";
 import { mockApi } from "./support/mockApi.js";
 import {
@@ -12,6 +12,7 @@ import {
   modelLinks,
   openFilter,
   removeChip,
+  resultCards,
   resultCount,
   searchFor,
   searchInput,
@@ -516,5 +517,89 @@ test.describe("in French", () => {
     await expect(page.getByRole("region", { name: "Dans le texte du modèle" })).toBeVisible();
     await expect(page.getByRole("textbox", { name: "Texte libre" })).toBeVisible();
     await expect(page.getByRole("checkbox", { name: "Catalogue externe" })).toBeVisible();
+  });
+});
+
+test.describe("the code snippet of a card", () => {
+  const cardOf = (page, name) =>
+    resultCards(page).filter({ has: page.getByRole("heading", { level: 2, name, exact: true }) });
+  const snippetLink = (card) => card.getByRole("link", { name: /CONSTRAINT/ });
+
+  const showCard = async (page, options) => {
+    await mockApi(page, { code: () => ({ json: codeResult(codeFile(["Wasser"], options)) }) });
+    await page.goto("/?query=Wasser&languageElement=implication");
+    await expect(resultCount(page)).toHaveText("1 Modell gefunden");
+    return cardOf(page, "Wasser");
+  };
+
+  test("shows the first match with its line number, syntax colors and marked terms", async ({ page }) => {
+    const card = await showCard(page);
+
+    await expect(snippetLink(card)).toHaveText(`33${constraintSnippet.code}`);
+    await expect(snippetLink(card).locator("mark")).toHaveText(["CONSTRAINT", "=>"]);
+    await expect(snippetLink(card).locator("[data-token=keyword]")).toHaveText(["MANDATORY", "CONSTRAINT"]);
+    await expect(card.getByRole("link", { name: /Fundstelle/ })).toHaveCount(0);
+  });
+
+  test("marks a phrase across tokens and lines, and numbers each line", async ({ page }) => {
+    const card = await showCard(page, {
+      snippet: {
+        startLine: 9,
+        code: "  Orte: BAG\n    OF Ort; CONSTRAINT",
+        isTruncated: false,
+        ranges: [
+          { line: 9, start: 8, length: 3 },
+          { line: 10, start: 4, length: 6 },
+        ],
+      },
+    });
+
+    await expect(snippetLink(card).locator("mark")).toHaveText(["BAG", "OF Ort"]);
+    await expect(snippetLink(card).locator("[data-line]")).toHaveText(["9  Orte: BAG", "10    OF Ort; CONSTRAINT"]);
+  });
+
+  test("ends a shortened snippet with an ellipsis, also without a marked term", async ({ page }) => {
+    const card = await showCard(page, { snippet: { ...constraintSnippet, isTruncated: true, ranges: [] } });
+
+    await expect(snippetLink(card).locator("[data-line]").last()).toHaveText("…");
+    await expect(snippetLink(card).locator("mark")).toHaveCount(0);
+  });
+
+  test("links to the details, and tells how many more matches there are", async ({ page }) => {
+    const card = await showCard(page, { matchCount: 38 });
+
+    await expect(card.getByRole("link", { name: "37 weitere Fundstellen" })).toBeVisible();
+    await snippetLink(card).click();
+
+    await expect(page).toHaveURL(/\/detail\/0{31}1\/Wasser\?query=Wasser&languageElement=implication$/);
+  });
+
+  test("tells a single further match in the singular", async ({ page }) => {
+    const card = await showCard(page, { matchCount: 2 });
+
+    await expect(card.getByRole("link", { name: "1 weitere Fundstelle", exact: true })).toBeVisible();
+  });
+
+  test("wraps long lines instead of widening the card", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const code = `CONSTRAINT ${"x".repeat(300)};`;
+    const card = await showCard(page, { snippet: { ...constraintSnippet, code, ranges: [] } });
+
+    const fits = (element) => element.scrollWidth <= element.clientWidth;
+    expect(await snippetLink(card).evaluate(fits)).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+
+  test("shows only with the filter, and not in the table", async ({ page }) => {
+    const card = await showCard(page);
+    await page.getByRole("button", { name: "Tabelle" }).click();
+    await expect(page.getByRole("grid")).toBeVisible();
+    await expect(page.locator("mark")).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Liste" }).click();
+    await removeChip(page, "Im Modelltext Implikation (=>)").click();
+
+    await expect(resultCount(page)).toHaveText("12 Modelle gefunden");
+    await expect(snippetLink(card)).toHaveCount(0);
   });
 });

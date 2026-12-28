@@ -1,0 +1,52 @@
+import { useMemo } from "react";
+import { Link as RouterLink } from "react-router";
+import { Link, Stack } from "@mui/material";
+import { useTranslation } from "react-i18next";
+import { InterlisCode } from "./InterlisCode";
+import { snippetLinesOf } from "./snippetLines";
+
+/**
+ * The first match of the text search in a model's file, `file` (codeFiles.js), as code with line numbers and marked
+ * terms, and below it how many more matches there are. Both link to the detail page at `detailLocation`. The line
+ * numbers are left out of what screen readers read.
+ */
+export function CodeSnippet({ file: { snippet, matchCount }, detailLocation }) {
+  const { t } = useTranslation("common");
+  const lines = useMemo(() => snippetLinesOf(snippet), [snippet]);
+
+  return (
+    <Stack sx={{ alignItems: "flex-start", gap: 2 }}>
+      <Link component={RouterLink} to={detailLocation} underline="none" data-snippet-link>
+        <code>
+          {lines.map(({ number, parts }) => (
+            <span key={number} data-line>
+              <span aria-hidden>{number}</span>
+              <span>
+                {parts.map(({ isMarked, tokens }, index) =>
+                  isMarked ? (
+                    <mark key={index}>
+                      <InterlisCode tokens={tokens} />
+                    </mark>
+                  ) : (
+                    <InterlisCode key={index} tokens={tokens} />
+                  ),
+                )}
+              </span>
+            </span>
+          ))}
+          {snippet.isTruncated && (
+            <span data-line>
+              <span />
+              <span>…</span>
+            </span>
+          )}
+        </code>
+      </Link>
+      {matchCount > 1 && (
+        <Link component={RouterLink} to={detailLocation} variant="caption" underline="hover">
+          {t("more-matches", { count: matchCount - 1 })}
+        </Link>
+      )}
+    </Stack>
+  );
+}

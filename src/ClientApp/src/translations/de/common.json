@@ -75,6 +75,8 @@
   "models-found_one": "Modell gefunden",
   "models-found_other": "Modelle gefunden",
   "more-information": "Mehr Informationen",
+  "more-matches_one": "{{count}} weitere Fundstelle",
+  "more-matches_other": "{{count}} weitere Fundstellen",
   "no-issuer": "Ohne Angabe",
   "no-issuer-found": "Kein Herausgeber für «{{term}}»",
   "no-model-preview": "Keine Modellvorschau verfügbar",
