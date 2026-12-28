@@ -1,0 +1,78 @@
+﻿using Microsoft.VisualStudio.TestTools.UnitTesting;
+using ModelRepoBrowser.Crawler;
+
+namespace ModelRepoBrowser;
+
+[TestClass]
+public class TranslationDeclarationsTest
+{
+    [TestMethod]
+    public void FindsOriginalOfTranslatedModel()
+    {
+        AssertOriginals(
+            """
+            INTERLIS 2.3;
+
+            !!@ furtherInformation=https://www.are.admin.ch/mgm
+            MODEL SurfacesDAssolement_MN03_V1 (fr)
+            AT "https://models.geo.admin.ch/ARE/"
+            VERSION "2019-08-23"
+            TRANSLATION OF Fruchtfolgeflaechen_LV03_V1 ["2019-08-23"] =
+              IMPORTS GeometryCHLV03_V1;
+            END SurfacesDAssolement_MN03_V1.
+            """,
+            ("SurfacesDAssolement_MN03_V1", "Fruchtfolgeflaechen_LV03_V1"));
+    }
+
+    [TestMethod]
+    [DataRow("MODEL Sol_V1 (fr) AT \"https://example.ch\" VERSION \"1\" TRANSLATION OF Boden_V1 [\"1\"] =", DisplayName = "One line")]
+    [DataRow("CONTRACTED MODEL Sol_V1 (fr) AT \"https://example.ch\" VERSION \"1\" TRANSLATION OF Boden_V1 [\"1\"]=", DisplayName = "Contracted model")]
+    [DataRow("MODEL Sol_V1 AT \"https://example.ch\" VERSION \"1\" TRANSLATION OF Boden_V1 [\"1\"] =", DisplayName = "No language")]
+    [DataRow("MODEL Sol_V1 (fr) AT \"https://example.ch\" VERSION \"1\" TRANSLATION OF Boden_V1 =", DisplayName = "No version of the original")]
+    [DataRow("MODEL Sol_V1 (fr)\r\n\tAT \"https://example.ch\"\r\n\tVERSION \"1\"\r\n\tTRANSLATION\r\n\tOF\r\n\tBoden_V1 [\"1\"] =", DisplayName = "Windows line breaks and tabs")]
+    [DataRow("MODEL Sol_V1 (fr) AT \"https://example.ch/?a=b;c\" VERSION \"1\" TRANSLATION OF Boden_V1 [\"1\"] =", DisplayName = "Equals sign and semicolon in the address")]
+    [DataRow("MODEL Sol_V1 (fr) !! was \"Terrain\r\nAT \"https://example.ch\" VERSION \"1\" /* a = b */ TRANSLATION OF Boden_V1 [\"1\"] =", DisplayName = "Comments with a quote and an equals sign")]
+    [DataRow("MODEL Sol_V1 (fr) AT \"a \\\" b\" VERSION \"1\" // first = version // TRANSLATION OF Boden_V1 [\"1\"] =", DisplayName = "Escaped quote and explanation")]
+    public void FindsOriginalInEverySpelling(string content)
+    {
+        AssertOriginals(content, ("Sol_V1", "Boden_V1"));
+    }
+
+    [TestMethod]
+    [DataRow("", DisplayName = "Empty")]
+    [DataRow("MODEL Boden_V1 (de) AT \"https://example.ch\" VERSION \"1\" =\nEND Boden_V1.", DisplayName = "No declaration")]
+    [DataRow("/** TRANSLATION OF-Modelle: Sol_V1.ili */\nMODEL Boden_V1 (de) AT \"https://example.ch\" VERSION \"1\" =", DisplayName = "Block comment before the model")]
+    [DataRow("MODEL Boden_V1 (de) /* TRANSLATION OF Sol_V1 */ AT \"https://example.ch\" VERSION \"1\" =", DisplayName = "Block comment in the header")]
+    [DataRow("MODEL Boden_V1 (de) !! TRANSLATION OF Sol_V1\nAT \"https://example.ch\" VERSION \"1\" =", DisplayName = "Line comment in the header")]
+    [DataRow("MODEL Boden_V1 (de) AT \"https://example.ch\" VERSION \"TRANSLATION OF Sol_V1\" =", DisplayName = "String in the header")]
+    [DataRow("MODEL Boden_V1 (de) AT \"https://example.ch\" VERSION \"1\" // TRANSLATION OF Sol_V1 // =", DisplayName = "Explanation in the header")]
+    [DataRow("MODEL Boden_V1 (de) AT \"https://example.ch\" VERSION \"1\" =\n  TRANSLATION OF Sol_V1", DisplayName = "Behind the header")]
+    [DataRow("MODEL Boden_V1 (de) AT \"https://example.ch /* !! // \"", DisplayName = "Broken file")]
+    public void FindsNothingWithoutDeclaration(string content)
+    {
+        AssertOriginals(content);
+    }
+
+    [TestMethod]
+    public void FindsOriginalOfEachModelInTheFile()
+    {
+        AssertOriginals(
+            """
+            INTERLIS 2.3;
+            MODEL Sol_MN03_V1 (fr) AT "https://example.ch" VERSION "1" TRANSLATION OF Boden_LV03_V1 ["1"] =
+            END Sol_MN03_V1.
+            MODEL Codes_V1 (de) AT "https://example.ch" VERSION "1" =
+            END Codes_V1.
+            MODEL Sol_MN95_V1 (fr) AT "https://example.ch" VERSION "1" TRANSLATION OF Boden_LV95_V1 ["1"] =
+            END Sol_MN95_V1.
+            """,
+            ("Sol_MN03_V1", "Boden_LV03_V1"),
+            ("Sol_MN95_V1", "Boden_LV95_V1"));
+    }
+
+    private static void AssertOriginals(string content, params (string Model, string Original)[] expected)
+    {
+        var originals = TranslationDeclarations.FindOriginals(content);
+        CollectionAssert.AreEquivalent(expected, originals.Select(pair => (pair.Key, pair.Value)).ToArray());
+    }
+}
