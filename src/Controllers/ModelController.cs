@@ -64,6 +64,12 @@ public class ModelController : Controller
     [SwaggerResponse(StatusCodes.Status400BadRequest, "The server cannot process the request due to invalid or malformed request.", typeof(ProblemDetails), ContentTypes = new[] { "application/json" })]
     public async Task<ActionResult<IReadOnlyList<CodeLineMatch>>> ModelMatches(string md5, string name, [FromQuery] string[]? text, CancellationToken cancellationToken = default)
     {
+        if (logger.IsEnabled(LogLevel.Debug))
+        {
+            var texts = string.Join(", ", text ?? Array.Empty<string>());
+            logger.LogDebug("Find matches of <{Texts}> in Model with hash <{MD5}> and name <{Name}>.", texts.EscapeNewLines(), md5.EscapeNewLines(), name.EscapeNewLines());
+        }
+
         if (!CodeSearchText.TryParseAll(text, out var searchTexts))
         {
             return BadRequest(new ProblemDetails { Status = StatusCodes.Status400BadRequest, Detail = CodeSearchText.InvalidInputMessage });
@@ -83,7 +89,7 @@ public class ModelController : Controller
 
         var lines = new CodeLines(content);
         return CodeMatcher.FindMatches(content, searchTexts)
-            .Select(match => new CodeLineMatch(lines.LineAt(match.Start), lines.LineAt(match.End - 1), lines.RangesOf(match)))
+            .Select(match => new CodeLineMatch(lines.LineAt(match.Start), lines.LineAt(match.End - 1), lines.RangesOf(match).ToList()))
             .ToList();
     }
 }

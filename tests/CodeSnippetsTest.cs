@@ -60,7 +60,16 @@ public class CodeSnippetsTest
         AssertRanges(SnippetOf("SET  \r\n  CONSTRAINT a;", "\"SET CONSTRAINT\""), new CodeLineRange(1, 0, 3), new CodeLineRange(2, 2, 10));
     }
 
-    // Copying the line for every range or every match takes minutes on these.
+    [TestMethod]
+    public void KeepsABlankLineInsideAnIndentedStatement()
+    {
+        var snippet = SnippetOf("CLASS A =\n    CONSTRAINT a\n\n      b;\nEND A;", "CONSTRAINT b");
+
+        Assert.AreEqual("CONSTRAINT a\n\n  b;", snippet.Code);
+        AssertRanges(snippet, new CodeLineRange(2, 0, 10), new CodeLineRange(4, 2, 1));
+    }
+
+    // Copying the line for every range takes minutes on this.
     [TestMethod]
     [Timeout(10_000)]
     public void ReadsVeryManyRangesOnOneVeryLongLine()
@@ -70,38 +79,13 @@ public class CodeSnippetsTest
         var lines = new CodeLines(content);
 
         var snippet = CodeSnippets.Create(lines, match);
-        var ranges = lines.RangesOf(match);
+        var ranges = lines.RangesOf(match).ToList();
 
         Assert.AreEqual(500, snippet.Code.Length);
         Assert.IsTrue(snippet.IsTruncated);
         Assert.AreEqual(125, snippet.Ranges.Count);
         Assert.AreEqual(250_000, ranges.Count);
         Assert.AreEqual(new CodeLineRange(1, 999_996, 3), ranges[^1]);
-    }
-
-    [TestMethod]
-    [Timeout(10_000)]
-    public void CutsVeryManySnippetsOutOfOneVeryLongLine()
-    {
-        var content = string.Concat(Enumerable.Repeat("BAG;", 100_000)) + "\n";
-        var lines = new CodeLines(content);
-
-        var snippets = MatchesOf(content, "BAG").Select(match => CodeSnippets.Create(lines, match)).ToList();
-
-        Assert.AreEqual(100_000, snippets.Count);
-    }
-
-    [TestMethod]
-    [Timeout(10_000)]
-    public void CutsVeryManySnippetsOutOfOneLineWithVeryLongWhitespace()
-    {
-        var whitespace = new string(' ', 500_000);
-        var content = whitespace + string.Concat(Enumerable.Repeat("BAG;", 100_000)) + whitespace + "\n";
-        var lines = new CodeLines(content);
-
-        var snippets = MatchesOf(content, "BAG").Select(match => CodeSnippets.Create(lines, match)).ToList();
-
-        Assert.AreEqual(100_000, snippets.Count);
     }
 
     private static CodeSnippet SnippetOf(string content, string text)

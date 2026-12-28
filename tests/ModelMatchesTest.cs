@@ -26,6 +26,7 @@ public class ModelMatchesTest
         var repository = CreateRepository("https://models.example.ch/");
         repository.Models.Add(CreateModel("Recht_V1", new InterlisFile { MD5 = "FILE", Content = "CLASS A =\r\n  a : BAG OF b;\r\n  c : BAG\r\n    OF d;\r\nEND A;" }));
         repository.Models.Add(CreateModel("OhneDatei_V1", null));
+        repository.Models.Add(CreateModel("Offen_V1", new InterlisFile { MD5 = "OPEN", Content = "CLASS A =\n  a : LIST\n    OF b\n\n!! Ende\n\n" }));
         repository.Models.Add(CreateModel("Doppelt_V1", new InterlisFile { MD5 = "TWIN-Z", Content = "z : LIST OF b;" }));
         seedContext.Repositories.Add(repository);
         await seedContext.SaveChangesAsync(testContext.CancellationToken);
@@ -62,6 +63,16 @@ public class ModelMatchesTest
         CollectionAssert.AreEqual(new[] { new CodeLineRange(2, 6, 3), new CodeLineRange(2, 10, 2) }, matches[0].Ranges.ToArray());
         Assert.AreEqual((3, 4), (matches[1].StartLine, matches[1].EndLine));
         CollectionAssert.AreEqual(new[] { new CodeLineRange(3, 6, 3), new CodeLineRange(4, 4, 2) }, matches[1].Ranges.ToArray());
+    }
+
+    [TestMethod]
+    public async Task EndsALastStatementWithoutSemicolonAtItsLastCode()
+    {
+        var response = await controller.ModelMatches("md5", "Offen_V1", new[] { "LIST OF" });
+
+        Assert.IsNotNull(response.Value);
+        var match = response.Value.Single();
+        Assert.AreEqual((2, 3), (match.StartLine, match.EndLine));
     }
 
     [TestMethod]

@@ -16,6 +16,7 @@ public class CodeTextTest
     [DataRow("A !! \"b\nC", "A      \nC", DisplayName = "Quote in a comment")]
     [DataRow("A /* b", "A     ", DisplayName = "Unterminated block comment")]
     [DataRow("A \"b\nC", "A   \nC", DisplayName = "Unterminated string ends with its line")]
+    [DataRow("A // b\nC", "A     \n ", DisplayName = "Unterminated explanation")]
     [DataRow("A => B;", "A => B;", DisplayName = "Code only")]
     [DataRow("", "", DisplayName = "Empty")]
     public void BlanksOutWhatIsNotCode(string content, string expected)

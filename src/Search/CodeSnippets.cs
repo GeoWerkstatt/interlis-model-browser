@@ -19,16 +19,14 @@ internal static class CodeSnippets
         var firstLine = lines.LineAt(match.Start);
         var lastLine = lines.LineAt(match.End - 1);
         var shownLines = Enumerable.Range(firstLine, Math.Min(lastLine - firstLine + 1, MaxLines)).ToList();
-
-        // A blank line has no say in the indentation that the lines share.
-        var indentation = shownLines.Min(line => lines.TrimmedBoundsOf(line).Indentation);
-        var codeLines = shownLines.Select(line => CodeOf(lines, line, indentation)).ToList();
+        var indentation = shownLines.Min(line => IndentationOf(lines.SpanOf(line)));
+        var codeLines = shownLines.Select(line => CodeOf(lines.SpanOf(line), indentation)).ToList();
 
         var joinedLines = string.Join('\n', codeLines);
         var code = Shorten(joinedLines);
 
         // The ranges end one after the other, so all behind the first one that is cut off are cut off too.
-        var ranges = lines.EnumerateRangesOf(match)
+        var ranges = lines.RangesOf(match)
             .Select(range => range with { Start = range.Start - indentation })
             .TakeWhile(IsShown)
             .ToList();
@@ -41,12 +39,14 @@ internal static class CodeSnippets
             && codeLines.Take(range.Line - firstLine).Sum(text => text.Length + 1) + range.Start + range.Length <= code.Length;
     }
 
+    // A blank line has no say in the indentation that the lines share.
+    private static int IndentationOf(ReadOnlySpan<char> line) => line.IsWhiteSpace() ? int.MaxValue : line.Length - line.TrimStart().Length;
+
     // Copies at most one character more than a snippet shows, so that a longer line still counts as cut off.
-    private static string CodeOf(CodeLines lines, int line, int indentation)
+    private static string CodeOf(ReadOnlySpan<char> line, int indentation)
     {
-        var length = lines.TrimmedBoundsOf(line).Length;
-        var start = Math.Min(indentation, length);
-        return lines.SpanOf(line).Slice(start, Math.Min(length - start, MaxLength + 1)).ToString();
+        var code = line[Math.Min(indentation, line.Length)..].TrimEnd();
+        return code[..Math.Min(code.Length, MaxLength + 1)].ToString();
     }
 
     // Never ends in the middle of a character that takes two UTF-16 units.
