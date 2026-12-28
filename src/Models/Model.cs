@@ -32,6 +32,13 @@ public class Model
     /// </summary>
     public string? TranslationOf { get; set; }
 
+    /// <summary>
+    /// The version of the original that was translated, as the file of this model states it. <c>null</c> if it states none
+    /// or <see cref="TranslationOf"/> is <c>null</c>. Several models can have the name of the original, and the version tells
+    /// which one is meant. The repositories may no longer have that version.
+    /// </summary>
+    public string? TranslationOfVersion { get; set; }
+
     public List<string> Tags { get; set; }
 
     public string? ShortDescription { get; set; }

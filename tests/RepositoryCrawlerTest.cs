@@ -17,7 +17,7 @@ public class RepositoryCrawlerTest
     private const string TranslatedFileContent =
         """
         INTERLIS 2.3;
-        MODEL Sol_V1 (fr) AT "https://example.ch" VERSION "1" TRANSLATION OF Boden_V1 ["1"] =
+        MODEL Sol_V1 (fr) AT "https://example.ch" VERSION "1" TRANSLATION OF Boden_V1 ["2"] =
         END Sol_V1.
         MODEL Codes_V1 (de) AT "https://example.ch" VERSION "1" =
         END Codes_V1.
@@ -340,7 +340,9 @@ public class RepositoryCrawlerTest
         var (translation, other) = await FetchTranslatedFile(Enumerable.Empty<InterlisFile>());
 
         Assert.AreEqual("Boden_V1", translation.TranslationOf);
+        Assert.AreEqual("2", translation.TranslationOfVersion);
         Assert.IsNull(other.TranslationOf);
+        Assert.IsNull(other.TranslationOfVersion);
     }
 
     [TestMethod]
@@ -350,7 +352,9 @@ public class RepositoryCrawlerTest
         var (translation, other) = await FetchTranslatedFile([new InterlisFile { MD5 = "ABC", Content = TranslatedFileContent }]);
 
         Assert.AreEqual("Boden_V1", translation.TranslationOf);
+        Assert.AreEqual("2", translation.TranslationOfVersion);
         Assert.IsNull(other.TranslationOf);
+        Assert.IsNull(other.TranslationOfVersion);
     }
 
     [TestMethod]
@@ -360,6 +364,7 @@ public class RepositoryCrawlerTest
 
         Assert.IsNull(translation.FileContent);
         Assert.IsNull(translation.TranslationOf);
+        Assert.IsNull(translation.TranslationOfVersion);
     }
 
     /// <summary>

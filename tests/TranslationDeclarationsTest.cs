@@ -21,7 +21,7 @@ public class TranslationDeclarationsTest
               IMPORTS GeometryCHLV03_V1;
             END SurfacesDAssolement_MN03_V1.
             """,
-            ("SurfacesDAssolement_MN03_V1", "Fruchtfolgeflaechen_LV03_V1"));
+            ("SurfacesDAssolement_MN03_V1", "Fruchtfolgeflaechen_LV03_V1", "2019-08-23"));
     }
 
     [TestMethod]
@@ -36,7 +36,24 @@ public class TranslationDeclarationsTest
     [DataRow("MODEL Sol_V1 (fr) AT \"a \\\nVERSION TRANSLATION OF Boden_V1 =", DisplayName = "Backslash at the end of an unterminated string")]
     public void FindsOriginalInEverySpelling(string content)
     {
-        AssertOriginals(content, ("Sol_V1", "Boden_V1"));
+        Assert.AreEqual("Boden_V1", TranslationDeclarations.FindOriginals(content).Single().Value.Name);
+    }
+
+    [TestMethod]
+    [DataRow("[\"21.10.2023\"]", "21.10.2023", DisplayName = "As the reference manual writes it")]
+    [DataRow("\r\n  [ \"2019-08-23\" ]", "2019-08-23", DisplayName = "White space around it")]
+    [DataRow("!! the original\n[\"1\"]", "1", DisplayName = "Comment before it")]
+    [DataRow("[\"1 = a; b\"]", "1 = a; b", DisplayName = "Equals sign and semicolon in it")]
+    [DataRow("", null, DisplayName = "None")]
+    [DataRow("[\"\"]", null, DisplayName = "Empty")]
+    [DataRow("[\"1\" \"2\"]", null, DisplayName = "Two strings")]
+    [DataRow("[]", null, DisplayName = "Brackets only")]
+    [DataRow("[\"1", null, DisplayName = "Unterminated")]
+    public void ReadsVersionOfTheOriginal(string declaredVersion, string? expected)
+    {
+        AssertOriginals(
+            $"MODEL Sol_V1 (fr) AT \"https://example.ch\" VERSION \"7\" TRANSLATION OF Boden_V1 {declaredVersion} =\nEND Sol_V1.",
+            ("Sol_V1", "Boden_V1", expected));
     }
 
     [TestMethod]
@@ -66,11 +83,11 @@ public class TranslationDeclarationsTest
             END Sol_MN03_V1.
             MODEL Codes_V1 (de) AT "https://example.ch" VERSION "1" =
             END Codes_V1.
-            MODEL Sol_MN95_V1 (fr) AT "https://example.ch" VERSION "1" TRANSLATION OF Boden_LV95_V1 ["1"] =
+            MODEL Sol_MN95_V1 (fr) AT "https://example.ch" VERSION "1" TRANSLATION OF Boden_LV95_V1 ["2"] =
             END Sol_MN95_V1.
             """,
-            ("Sol_MN03_V1", "Boden_LV03_V1"),
-            ("Sol_MN95_V1", "Boden_LV95_V1"));
+            ("Sol_MN03_V1", "Boden_LV03_V1", "1"),
+            ("Sol_MN95_V1", "Boden_LV95_V1", "2"));
     }
 
     // A scan whose time grows with the square of the length takes minutes on these.
@@ -80,6 +97,7 @@ public class TranslationDeclarationsTest
     [DataRow("/* !!\n", DisplayName = "Block comment openers before line comments")]
     [DataRow("\\\"/**/", DisplayName = "Escaped quotes between comments on one line")]
     [DataRow("MODEL A TRANSLATION OF B ", DisplayName = "Headers without an end")]
+    [DataRow("MODEL A TRANSLATION OF B [ \"\" ", DisplayName = "Versions without a closing bracket")]
     [DataRow("/**/\"\"////!!\n\"\\\"\n", DisplayName = "Many short comments and strings")]
     public void ReadsLargeBrokenFileInLinearTime(string unit)
     {
@@ -88,9 +106,9 @@ public class TranslationDeclarationsTest
         TranslationDeclarations.FindOriginals(content);
     }
 
-    private static void AssertOriginals(string content, params (string Model, string Original)[] expected)
+    private static void AssertOriginals(string content, params (string Model, string Original, string? Version)[] expected)
     {
         var originals = TranslationDeclarations.FindOriginals(content);
-        CollectionAssert.AreEquivalent(expected, originals.Select(pair => (pair.Key, pair.Value)).ToArray());
+        CollectionAssert.AreEquivalent(expected, originals.Select(pair => (pair.Key, pair.Value.Name, pair.Value.Version)).ToArray());
     }
 }

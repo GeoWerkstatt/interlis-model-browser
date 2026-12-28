@@ -93,7 +93,9 @@ public class SearchHitKindTest
     {
         var result = await controller.Search("SurfacesDAssolement");
         Assert.IsNotNull(result);
-        Assert.AreEqual(Original, result.GetAllModels().Single().TranslationOf);
+        var translation = result.GetAllModels().Single();
+        Assert.AreEqual(Original, translation.TranslationOf);
+        Assert.AreEqual("2019-08-23", translation.TranslationOfVersion);
     }
 
     private static Model CreateModel(string name, string file, string? translationOf, params string[] dependsOnModel)
@@ -105,6 +107,7 @@ public class SearchHitKindTest
             Version = "2019-08-23",
             SchemaLanguage = "ili2_3",
             TranslationOf = translationOf,
+            TranslationOfVersion = translationOf is null ? null : "2019-08-23",
             DependsOnModel = new List<string>(dependsOnModel),
             Tags = new List<string>(),
             PublishingDate = new DateTime(2019, 8, 28, 0, 0, 0, DateTimeKind.Utc),
