@@ -7,24 +7,35 @@ namespace ModelRepoBrowser.Search;
 /// </summary>
 internal static class CodeMatcher
 {
+    // Search texts often share terms, so the statements of a term are kept for the next text. A request can have 200
+    // different terms, though, and their statements in one large file would together take a gigabyte.
+    private const int MaxKeptTerms = 20;
+
     /// <summary>
     /// Finds every statement that contains all terms of at least one of the <paramref name="searchTexts"/>. Comments and
-    /// strings do not count. Each distinct pattern reads the <paramref name="content"/> once, so the time grows
-    /// linearly with its length.
+    /// strings do not count. Each term reads the <paramref name="content"/> at most once per search text, so the time
+    /// grows linearly with its length.
     /// </summary>
+    /// <param name="content">The content of the file.</param>
+    /// <param name="searchTexts">The search texts, of which one is enough.</param>
+    /// <param name="cancellationToken">Cancels the search before the next term.</param>
     /// <returns>The matches in the order of the file, each statement once.</returns>
-    internal static IReadOnlyList<CodeMatch> FindMatches(string content, IReadOnlyList<CodeSearchText> searchTexts)
+    internal static IReadOnlyList<CodeMatch> FindMatches(string content, IReadOnlyList<CodeSearchText> searchTexts, CancellationToken cancellationToken)
     {
         var code = CodeText.BlankNonCode(content);
         var statementsByPattern = new Dictionary<string, IReadOnlyList<CodeMatch>>(StringComparer.Ordinal);
 
         IReadOnlyList<CodeMatch> StatementsWith(CodeTerm term)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var pattern = term.Pattern.ToString();
             if (!statementsByPattern.TryGetValue(pattern, out var statements))
             {
                 statements = FindStatements(code, term.Pattern);
-                statementsByPattern.Add(pattern, statements);
+                if (statementsByPattern.Count < MaxKeptTerms)
+                {
+                    statementsByPattern.Add(pattern, statements);
+                }
             }
 
             return statements;

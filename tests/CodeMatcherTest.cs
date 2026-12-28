@@ -97,10 +97,18 @@ public class CodeMatcherTest
         Assert.HasCount(200, matches[0].Ranges);
     }
 
+    [TestMethod]
+    public void StopsWhenCancelled()
+    {
+        Assert.IsTrue(CodeSearchText.TryParseAll(new[] { "BAG" }, out var searchTexts));
+
+        Assert.ThrowsExactly<OperationCanceledException>(() => CodeMatcher.FindMatches("a : BAG;", searchTexts, new CancellationToken(canceled: true)));
+    }
+
     private static IReadOnlyList<CodeMatch> Find(string content, params string[] texts)
     {
         Assert.IsTrue(CodeSearchText.TryParseAll(texts, out var searchTexts));
-        return CodeMatcher.FindMatches(content, searchTexts);
+        return CodeMatcher.FindMatches(content, searchTexts, CancellationToken.None);
     }
 
     private static string TextsOf(string content, CodeMatch match)
