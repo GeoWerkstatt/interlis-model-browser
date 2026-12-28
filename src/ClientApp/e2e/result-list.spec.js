@@ -137,6 +137,8 @@ test("marks the models found through a referenced model, with a tooltip", async 
 
   await expect(modelLinks(page)).toHaveText(["SO_Naturgefahren_V1", "Hydrologie_V1"]);
   await expect(page.getByRole("img", { name: markName })).toHaveCount(2);
+  // The marks move when the web font of the model names replaces the fallback font.
+  await page.evaluate(() => document.fonts.ready.then(() => true));
 
   await card(page, "Hydrologie_V1").getByRole("img", { name: markName }).hover();
   await expect(page.getByRole("tooltip")).toHaveText(markName);
