@@ -92,8 +92,8 @@ public sealed class ModelSearch
 
     /// <summary>
     /// Tells for each of the found models why the input finds it. The database applies the same rules as
-    /// <see cref="MatchingModelIds"/>, but looks at none of the referenced models, and then at the original of a
-    /// translation only, so the kinds always agree with what the search finds.
+    /// <see cref="MatchingModelIds"/>, but looks at none of the referenced models, and then, for the models not found
+    /// that way, at the original of a translation only, so the kinds always agree with what the search finds.
     /// </summary>
     /// <param name="models">The models that <see cref="MatchingModelIds"/> searched.</param>
     /// <param name="foundModelIds">The ids of the models that <see cref="MatchingModelIds"/> found.</param>
@@ -110,14 +110,18 @@ public sealed class ModelSearch
             return foundModelIds.ToDictionary(id => id, _ => HitKind.Direct);
         }
 
-        var direct = await FoundWith(ReferencedModels.None).ConfigureAwait(false);
-        var directOrTranslation = await FoundWith(ReferencedModels.Original).ConfigureAwait(false);
+        var direct = await FoundWith(ReferencedModels.None, foundModelIds.ToArray()).ConfigureAwait(false);
+        var translations = await FoundWith(ReferencedModels.Original, foundModelIds.Except(direct).ToArray()).ConfigureAwait(false);
 
         return foundModelIds.ToDictionary(id => id, KindOf);
 
-        async Task<HashSet<int>> FoundWith(ReferencedModels referencedModels)
+        async Task<HashSet<int>> FoundWith(ReferencedModels referencedModels, int[] candidateIds)
         {
-            var candidateIds = foundModelIds.ToArray();
+            if (candidateIds.Length == 0)
+            {
+                return [];
+            }
+
             var ids = await ModelIdsMatching(models.Where(m => candidateIds.Contains(m.Id)), referencedModels)
                 .ToListAsync(cancellationToken)
                 .ConfigureAwait(false);
@@ -131,7 +135,7 @@ public sealed class ModelSearch
                 return HitKind.Direct;
             }
 
-            return directOrTranslation.Contains(id) ? HitKind.Translation : HitKind.Reference;
+            return translations.Contains(id) ? HitKind.Translation : HitKind.Reference;
         }
     }
 

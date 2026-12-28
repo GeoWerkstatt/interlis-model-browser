@@ -6,7 +6,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
-- The API tells which models are translations. `GET /search` and `GET /model` return `translationOf`, the name of the model that a model translates (`TRANSLATION OF` in its file), or null if it is no translation or its file could not be read. In the results of `GET /search`, `isTranslationResult` is true for models found only because they translate a model that matches the search; `isDependOnModelResult` stays true for them too. The values are complete once the first crawl after the update has finished.
+- The API tells which models are translations. `GET /search` and `GET /model` return `translationOf`, the name of the model that a model translates (`TRANSLATION OF` in its file), or null if it is no translation or its file could not be read. In the results of `GET /search`, `isTranslationResult` is true for models found only because the search contains the full name of the model they translate (a part of that name, or its title, does not find them this way); `isDependOnModelResult` stays true for them too. The values are complete once the first crawl after the update has finished.
 
 ### Changed
 

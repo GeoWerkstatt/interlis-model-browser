@@ -54,7 +54,8 @@ public class Model
     public bool? IsDependOnModelResult { get; set; } = false;
 
     /// <summary>
-    /// Gets or sets a value indicating whether the model was found only because it is a translation of a model that matched the search.
+    /// Gets or sets a value indicating whether the model was found only because the search contains the full name of the model it translates.
+    /// A search for a part of that name, or for the title of that model, does not find the translation this way.
     /// <see cref="IsDependOnModelResult"/> is <c>true</c> for these models too.
     /// </summary>
     [NotMapped]
