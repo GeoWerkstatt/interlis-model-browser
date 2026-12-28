@@ -21,11 +21,15 @@ import TableRowsRoundedIcon from "@mui/icons-material/TableRowsRounded";
 import ViewListRoundedIcon from "@mui/icons-material/ViewListRounded";
 import ViewColumnRoundedIcon from "@mui/icons-material/ViewColumnRounded";
 import { useTranslation } from "react-i18next";
+import { useCodeSearch } from "../queries";
+import { withCodeFiles } from "./codeFiles";
 import { Filter } from "./filter/Filter";
 import { FilterChips } from "./filter/FilterChips";
+import { searchTextsOf } from "./filter/modelText";
 import { activeFilterCountOf, filterModels } from "./filter/ResultFilter";
 import { useResultFilter } from "./filter/useResultFilter";
 import { hitKindOrder } from "./hitKinds";
+import { byCodeFile, byRelevanceTo } from "./relevance";
 import { ModelMarks } from "./ModelMarks";
 import { ResultCard } from "./ResultCard";
 import { SchemaLanguages, SchemaLanguageVersions } from "./SchemaLanguages";
@@ -57,6 +61,8 @@ const FILTER_TITLE_ID = "result-filter-title";
 // Whether the reader folded the filter sidebar away, kept by the browser rather than in the URL: it changes no result.
 const filterFoldedKey = "filter.folded";
 const noModels = [];
+const noSearchTexts = [];
+const spinnerLayout = { mt: 20, display: "flex", justifyContent: "center" };
 
 // From md on, the filter is a sidebar beside the results, 296 px wide and 32 px from them. Where the search band sticks,
 // it sticks 8 px below the band and scrolls on its own when taller than the window, 24 px short of its lower edge.
@@ -135,16 +141,18 @@ function ModelChips({ names }) {
 
 /**
  * The results of a search: their number, the view tools, the filter beside them or in a drawer, and the models as a list
- * of cards or as a table, one page at a time. `models` is null while the search loads, `failed` tells that it failed. What a screen
- * reader should hear without moving its focus, that the search runs, the number of models and any hint, goes into
- * `announcer`, the element of a status region that stays on the page.
+ * of cards or as a table, one page at a time. `models` is null while the search loads, `failed` tells that it failed. A
+ * filter by model text runs a search of its own (useCodeSearch), whose loading and failure show in place of the models.
+ * What a screen reader should hear without moving its focus, that a search runs, the number of models and any hint,
+ * goes into `announcer`, the element of a status region that stays on the page.
  */
 export function Results({ models, repositoryTree, failed, announcer }) {
   const { t, i18n } = useTranslation("common");
   const [searchParams, setSearchParams] = useSearchParams();
   const isLoading = models === null && !failed;
+  const hidesFilter = searchParams.get(SearchParams.HideFilter) === "true";
   // The filter lists the repositories of the tree, which a search without matches does not have.
-  const canFilter = searchParams.get(SearchParams.HideFilter) !== "true" && !!repositoryTree;
+  const canFilter = !hidesFilter && !!repositoryTree;
   const isWide = useMediaQuery((theme) => theme.breakpoints.up("md"), { noSsr: true });
   const [isFilterFolded, setIsFilterFolded] = useState(() => readPreference(filterFoldedKey, false) === true);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
@@ -152,18 +160,31 @@ export function Results({ models, repositoryTree, failed, announcer }) {
   const filterButton = useRef(null);
   const filterTitle = useRef(null);
   const { filter, resetFilter } = useResultFilter();
+  // Does not wait for the models, so both requests of a shared link run side by side.
+  const codeSearch = useCodeSearch(hidesFilter ? noSearchTexts : searchTextsOf(filter));
+  const isCodeSearchLoading = canFilter && codeSearch.isLoading;
+  const codeSearchFailed = canFilter && codeSearch.failed;
+  const { filesByModel } = codeSearch;
+  const foundModels = useMemo(() => models && withCodeFiles(models, filesByModel), [models, filesByModel]);
+  const query = searchParams.get(SearchParams.Query);
   // The filter keeps some of its state out of the URL, such as a date the reader is still typing. Counting the resets
   // tells it to drop that too, whichever button resets it.
   const [resetCount, setResetCount] = useState(0);
   // Without the filter nothing could show or remove its filters, so they do not apply.
   const filteredModels = useMemo(() => {
-    if (!models) {
+    if (!foundModels || codeSearchFailed) {
       return noModels;
     }
-    return canFilter ? filterModels(models, filter) : models;
-  }, [canFilter, models, filter]);
+    if (!canFilter) {
+      return foundModels;
+    }
+    const passingModels = filterModels(foundModels, filter);
+    return filesByModel ? passingModels.sort(byRelevanceTo(query, byCodeFile)) : passingModels;
+  }, [canFilter, codeSearchFailed, foundModels, filesByModel, filter, query]);
   const activeFilterCount = canFilter ? activeFilterCountOf(filter) : 0;
-  const isFilteredOut = canFilter && models?.length > 0 && filteredModels.length === 0;
+  const isFilteredOut =
+    canFilter && !isCodeSearchLoading && !codeSearchFailed && models?.length > 0 && filteredModels.length === 0;
+  const showsModels = !isCodeSearchLoading && filteredModels.length > 0;
 
   const showsTable = searchParams.get(SearchParams.View) === TABLE_VIEW;
   const pageSize = showsTable ? readTablePageSize(searchParams) : LIST_PAGE_SIZE;
@@ -323,7 +344,7 @@ export function Results({ models, repositoryTree, failed, announcer }) {
       variant={variant}
       titleId={FILTER_TITLE_ID}
       titleRef={filterTitle}
-      models={models ?? noModels}
+      models={foundModels ?? noModels}
       repositoryTree={repositoryTree}
       resultCount={filteredModels.length}
       resetCount={resetCount}
@@ -340,10 +361,24 @@ export function Results({ models, repositoryTree, failed, announcer }) {
     }
   };
 
-  const title = failed
-    ? t("search-failed")
-    : `${filteredModels.length} ${t("models-found", { count: filteredModels.length })}`;
-  const hint = hintOf(models, filteredModels, failed, t);
+  const titleOf = () => {
+    if (failed) {
+      return t("search-failed");
+    }
+    if (codeSearchFailed) {
+      return t("model-text-search-failed");
+    }
+    return isCodeSearchLoading
+      ? t("searching")
+      : `${filteredModels.length} ${t("models-found", { count: filteredModels.length })}`;
+  };
+  const title = titleOf();
+  const hint = isCodeSearchLoading ? "" : hintOf(models, filteredModels, { failed, codeSearchFailed }, t);
+  const spinner = (
+    <Box sx={spinnerLayout}>
+      <CircularProgress aria-label={t("searching")} />
+    </Box>
+  );
 
   // Chips and buttons that remove the last filter go away with it, so the heading takes the focus.
   const focusHeading = () => heading.current?.focus({ preventScroll: true });
@@ -376,9 +411,7 @@ export function Results({ models, repositoryTree, failed, announcer }) {
       )}
       <Box sx={contentLayout}>
         {isLoading ? (
-          <Box sx={{ mt: 20, display: "flex", justifyContent: "center" }}>
-            <CircularProgress aria-label={t("searching")} />
-          </Box>
+          spinner
         ) : (
           <Box sx={headerLayout}>
             <Box sx={{ flex: "1 1 auto" }}>
@@ -427,13 +460,14 @@ export function Results({ models, repositoryTree, failed, announcer }) {
             onReset={resetFromResults}
           />
         )}
+        {isCodeSearchLoading && spinner}
         {hint && <Typography sx={{ mt: 6, color: "text.secondary" }}>{hint}</Typography>}
         {isFilteredOut && (
           <Button variant="contained" onClick={resetFromResults} sx={{ mt: 4 }}>
             {t("reset-all-filters")}
           </Button>
         )}
-        {filteredModels.length > 0 && showsTable && (
+        {showsModels && showsTable && (
           <Box sx={{ mt: 6 }}>
             <DataGrid
               rows={filteredModels}
@@ -458,7 +492,7 @@ export function Results({ models, repositoryTree, failed, announcer }) {
             />
           </Box>
         )}
-        {filteredModels.length > 0 && !showsTable && (
+        {showsModels && !showsTable && (
           <>
             <Box component="ol" sx={listLayout}>
               {filteredModels.slice((page - 1) * pageSize, page * pageSize).map((model) => (
@@ -485,9 +519,12 @@ export function Results({ models, repositoryTree, failed, announcer }) {
  * What the results say besides their number: why they show no model, if so, and how many the search found when the
  * filter hides them all. Nothing while the search loads.
  */
-function hintOf(models, filteredModels, failed, t) {
+function hintOf(models, filteredModels, { failed, codeSearchFailed }, t) {
   if (failed) {
     return t("search-failed-hint");
+  }
+  if (codeSearchFailed) {
+    return t("model-text-search-failed-hint");
   }
   if (models === null) {
     return "";

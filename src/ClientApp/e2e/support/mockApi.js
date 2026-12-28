@@ -19,13 +19,14 @@ export async function mockApi(page, handlers = {}) {
       return tree ? { json: tree } : { status: 204 };
     },
     suggest: () => ({ json: [] }),
+    code: () => ({ json: { totalCount: 0, files: [] } }),
     model: (md5, name) => {
       const details = findModelDetails(md5, name);
       return details ? { json: details } : { status: 204 };
     },
     ...handlers,
   };
-  const requests = { search: [], suggest: [], model: [] };
+  const requests = { search: [], suggest: [], code: [], model: [] };
 
   await page.route(
     (url) => url.pathname === "/version",
@@ -45,6 +46,14 @@ export async function mockApi(page, handlers = {}) {
       const params = new URL(route.request().url()).searchParams;
       requests.suggest.push(params);
       await route.fulfill(await respond.suggest(params));
+    },
+  );
+  await page.route(
+    (url) => url.pathname === "/search/code",
+    async (route) => {
+      const params = new URL(route.request().url()).searchParams;
+      requests.code.push(params);
+      await route.fulfill(await respond.code(params));
     },
   );
   await page.route(

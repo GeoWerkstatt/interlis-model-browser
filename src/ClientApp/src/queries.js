@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { QueryClient, keepPreviousData, queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FilterValues } from "./components/FilterValues";
-import { hitKindOrder } from "./components/hitKinds";
+import { codeFilesByModel } from "./components/codeFiles";
+import { byRelevanceTo } from "./components/relevance";
 import { getAllModels, sortRepositoryTree } from "./components/Utils";
 
 const ONE_HOUR_MS = 60 * 60 * 1000;
@@ -84,6 +85,27 @@ export function useSuggestions(term, filters) {
   return (isLongEnough && data) || noSuggestions;
 }
 
+/**
+ * Searches the text of the model files for any of the texts. `filesByModel` holds the files found (codeFiles.js), those
+ * of the previous texts while others load, and is null without texts, before the first answer and after a failure.
+ */
+export function useCodeSearch(searchTexts) {
+  const isSearching = searchTexts.length > 0;
+  const { data, isPending, isPlaceholderData, isError } = useQuery({
+    queryKey: ["codeSearch", searchTexts],
+    queryFn: ({ signal }) => fetchCodeFiles(searchTexts, signal),
+    enabled: isSearching,
+    initialData: isSearching ? undefined : null,
+    // As in useSearchResults: without texts the data is null, so files found before a pause do not come back.
+    placeholderData: (previousData) => previousData ?? undefined,
+  });
+  return {
+    filesByModel: data ?? null,
+    isLoading: isPending || isPlaceholderData,
+    failed: isError && !data,
+  };
+}
+
 /** Loads one model with its file content and catalogue files. The data is null when the backend does not know it. */
 export const useModel = (md5, name) =>
   useQuery({
@@ -125,18 +147,10 @@ async function fetchSearchResults(query, filters, signal) {
   return { repositoryTree, models: getAllModels(repositoryTree).sort(byRelevanceTo(query)) };
 }
 
-/**
- * Exact name match first, then names that start with the query, then by kind of hit: direct, translation, reference.
- * Then the newest first. Names compare regardless of upper and lower case.
- */
-function byRelevanceTo(query) {
-  const isExactMatch = (model) => model.name.toLowerCase() === query.toLowerCase();
-  const startsWithQuery = (model) => model.name.toLowerCase().startsWith(query.toLowerCase());
-  return (a, b) =>
-    isExactMatch(b) - isExactMatch(a) ||
-    startsWithQuery(b) - startsWithQuery(a) ||
-    hitKindOrder.indexOf(a.hitKind) - hitKindOrder.indexOf(b.hitKind) ||
-    new Date(b.publishingDate) - new Date(a.publishingDate);
+async function fetchCodeFiles(searchTexts, signal) {
+  const params = new URLSearchParams(searchTexts.map((text) => ["text", text]));
+  const { files } = await fetchJson("/search/code?" + params, signal);
+  return codeFilesByModel(files);
 }
 
 async function fetchSuggestions(term, filters, signal) {
