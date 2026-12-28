@@ -472,7 +472,7 @@ export function Results({ models, modelsQuery, repositoryTree, failed, announcer
           </Button>
         )}
         {showsTable && models?.length > 0 && (
-          <Box sx={showsModels ? tableLayout : hiddenTableLayout}>
+          <Box sx={showsModels ? tableLayout : hiddenTableLayout} inert={!showsModels}>
             <div>
               <DataGrid
                 rows={filteredModels}

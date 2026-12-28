@@ -238,6 +238,11 @@ test.describe("a change of the texts", () => {
     await removeChip(page, implication).click();
     await expect(resultCount(page)).toHaveText("0 Modelle gefunden");
     await expect(table).toHaveCount(0);
+    // The button of the sorted column stays visible for itself, so only an inert table keeps it out of reach.
+    // Playwright still counts it by its role, so the focus tells.
+    const sortButton = page.getByRole("button", { name: /sortieren/ });
+    await sortButton.focus();
+    await expect(sortButton).not.toBeFocused();
     await expect(page.getByRole("button", { name: "Spalten" })).toHaveCount(0);
     await removeChip(page, "Im Modelltext VIEW").click();
 
