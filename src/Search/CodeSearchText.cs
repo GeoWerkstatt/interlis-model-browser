@@ -1,4 +1,5 @@
-﻿using System.Text.RegularExpressions;
+﻿using System.Diagnostics.CodeAnalysis;
+using System.Text.RegularExpressions;
 
 namespace ModelRepoBrowser.Search;
 
@@ -36,7 +37,7 @@ internal sealed partial class CodeSearchText
     /// together, and terms after the tenth are dropped.
     /// </summary>
     /// <returns><c>false</c> if an input is invalid or their number is (<see cref="InvalidInputMessage"/>).</returns>
-    internal static bool TryParseAll(IReadOnlyList<string?>? inputs, out IReadOnlyList<CodeSearchText> searchTexts)
+    internal static bool TryParseAll([NotNullWhen(true)] IReadOnlyList<string?>? inputs, out IReadOnlyList<CodeSearchText> searchTexts)
     {
         searchTexts = Array.Empty<CodeSearchText>();
         if (inputs is null || inputs.Count is 0 or > MaxCount)
