@@ -134,6 +134,8 @@
   "title": "Titre",
   "to-search": "Vers la recherche",
   "to": "Au",
+  "translation-of": "Traduction de",
+  "translation-of-model": "Traduction de {{model}}",
   "undated-hidden_one": "{{count}} modèle sans date est masqué.",
   "undated-hidden_other": "{{count}} modèles sans date sont masqués.",
   "updated-12m": "12 derniers mois",

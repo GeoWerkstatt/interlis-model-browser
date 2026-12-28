@@ -10,6 +10,7 @@ import {
   modelLinks,
   openFilter,
   removeChip,
+  resultCards,
   resultCount,
   searchFor,
 } from "./support/ui.js";
@@ -114,4 +115,89 @@ test("ignores unknown kinds and the parameter of the former switch", async ({ pa
 
   await expect(resultCount(page)).toHaveText("4 Modelle gefunden");
   await expect(page.getByRole("list", { name: "Aktive Filter" })).toHaveCount(0);
+});
+
+const referenceMark = "Suchbegriff wurde in einem referenzierten Modell gefunden";
+
+/** The accessible names of the marks behind each model name, by model. */
+const marksByModel = {
+  Boden_V1: [],
+  CouvertureDuSol_V1: ["Übersetzung von Boden_V1"],
+  Catasto_V1: ["Übersetzung von Kataster_V1", referenceMark],
+  Kataster_V1: [referenceMark],
+};
+
+const expectMarks = async (container, names) => {
+  const marks = container.getByRole("img");
+  await expect(marks).toHaveCount(names.length);
+  for (const [index, name] of names.entries()) {
+    await expect(marks.nth(index)).toHaveAccessibleName(name);
+  }
+};
+
+test("marks translations and referencing models in the cards, a model that is both with both marks", async ({
+  page,
+}) => {
+  await page.goto("/?query=Boden_V1");
+
+  for (const [name, marks] of Object.entries(marksByModel)) {
+    const heading = page.getByRole("heading", { level: 2, name, exact: true });
+    await expectMarks(resultCards(page).filter({ has: heading }), marks);
+  }
+});
+
+test("names the original of a translation in a tooltip, with the mouse and with the keyboard", async ({ page }) => {
+  await page.goto("/?query=Boden_V1");
+  const mark = page.getByRole("img", { name: "Übersetzung von Kataster_V1" });
+  await expect(mark).toBeVisible();
+  // The web font widens the model name when it arrives, which would move the mark away from the mouse.
+  await page.evaluate(() => document.fonts.ready.then(() => true));
+
+  await mark.hover();
+  await expect(page.getByRole("tooltip")).toHaveText("Übersetzung von Kataster_V1");
+  await page.mouse.move(0, 0);
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+
+  await page.getByRole("link", { name: "Catasto_V1", exact: true }).focus();
+  await page.keyboard.press("Tab");
+  await expect(mark).toBeFocused();
+  await expect(page.getByRole("tooltip")).toHaveText("Übersetzung von Kataster_V1");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("tooltip")).toHaveText(referenceMark);
+});
+
+test("marks a translation that matches the search term itself", async ({ page }) => {
+  const models = translationResult.models.map((model) => ({
+    ...model,
+    isDependOnModelResult: false,
+    isTranslationResult: false,
+  }));
+  await mockApi(page, { search: () => ({ json: { ...translationResult, models } }) });
+  await page.goto("/?query=Sol");
+
+  await expect(page.getByRole("img", { name: "Übersetzung von Boden_V1" })).toBeVisible();
+  await expect(page.getByRole("img", { name: referenceMark })).toHaveCount(0);
+});
+
+test("shows the marks in an optional table column that sorts by kind of hit", async ({ page }) => {
+  await page.goto("/?query=Boden_V1&view=table");
+  const table = page.getByRole("grid");
+  const header = table.getByRole("columnheader", { name: "Treffer" });
+  await expect(table.getByRole("link", { name: "Boden_V1", exact: true })).toBeVisible();
+  await expect(header).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Spalten" }).click();
+  await page.getByRole("checkbox", { name: "Treffer", exact: true }).check();
+  await page.keyboard.press("Escape");
+
+  await expect(header).toBeVisible();
+  for (const [name, marks] of Object.entries(marksByModel)) {
+    const row = table.getByRole("row").filter({ has: page.getByRole("link", { name, exact: true }) });
+    await expectMarks(row, marks);
+  }
+
+  await header.click();
+  await expect(modelLinks(page).first()).toHaveText("Boden_V1");
+  await header.click();
+  await expect(modelLinks(page).last()).toHaveText("Boden_V1");
 });

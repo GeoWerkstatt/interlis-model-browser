@@ -12,12 +12,10 @@ import {
   Pagination,
   ToggleButton,
   ToggleButtonGroup,
-  Tooltip,
   Typography,
   useMediaQuery,
 } from "@mui/material";
 import FilterAltRoundedIcon from "@mui/icons-material/FilterAltRounded";
-import HubRoundedIcon from "@mui/icons-material/HubRounded";
 import MailIcon from "@mui/icons-material/Mail";
 import TableRowsRoundedIcon from "@mui/icons-material/TableRowsRounded";
 import ViewListRoundedIcon from "@mui/icons-material/ViewListRounded";
@@ -27,6 +25,8 @@ import { Filter } from "./filter/Filter";
 import { FilterChips } from "./filter/FilterChips";
 import { activeFilterCountOf, filterModels } from "./filter/ResultFilter";
 import { useResultFilter } from "./filter/useResultFilter";
+import { hitKindOrder } from "./hitKinds";
+import { ModelMarks } from "./ModelMarks";
 import { ResultCard } from "./ResultCard";
 import { SchemaLanguages, SchemaLanguageVersions } from "./SchemaLanguages";
 import {
@@ -95,7 +95,6 @@ const headingLayout = (theme) => ({ "&:focus-visible": theme.focusVisible });
 const toolsLayout = { display: "flex", flexWrap: "wrap", gap: 3 };
 const listLayout = { display: "flex", flexDirection: "column", gap: 3, listStyle: "none", m: 0, mt: 6, p: 0 };
 const chipsLayout = { display: "flex", alignItems: "center", gap: 1, height: "100%" };
-const markLayout = { fontSize: 16, color: "text.subtle", verticalAlign: "middle" };
 
 /**
  * A table column as wide as designed for the full content width. The grid widens and narrows the columns in proportion,
@@ -131,16 +130,6 @@ function ModelChips({ names }) {
           <Chip key={name} label={name} />
         ))}
     </Box>
-  );
-}
-
-/** The mark of a model found because a model it references matches the search term, as the result cards show it. */
-function FoundViaReferencedModel() {
-  const { t } = useTranslation("common");
-  return (
-    <Tooltip title={t("search-term-was-found-in-depends-on-model")}>
-      <HubRoundedIcon role="img" aria-hidden={false} sx={markLayout} />
-    </Tooltip>
   );
 }
 
@@ -218,13 +207,17 @@ export function Results({ models, repositoryTree, failed, announcer }) {
         renderCell: (params) => <DetailLink model={params.row} />,
       },
       {
-        field: "isDependOnModelResult",
-        headerName: t("search-term-was-found-in-depends-on-model"),
-        type: "boolean",
+        field: "hitKind",
+        headerName: t("filter-chip-hits"),
+        // Sorts from direct hits to referencing models.
+        valueGetter: (value) => hitKindOrder.indexOf(value),
         ...sized(90, 90),
         initVisible: false,
-        renderHeader: () => <FoundViaReferencedModel />,
-        renderCell: (params) => params.value && <FoundViaReferencedModel />,
+        renderCell: (params) => (
+          <Box sx={chipsLayout}>
+            <ModelMarks model={params.row} />
+          </Box>
+        ),
       },
       {
         field: "tags",

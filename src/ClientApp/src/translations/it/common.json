@@ -134,6 +134,8 @@
   "title": "Titolo",
   "to-search": "Vai alla ricerca",
   "to": "Al",
+  "translation-of": "Traduzione di",
+  "translation-of-model": "Traduzione di {{model}}",
   "undated-hidden_one": "{{count}} modello senza data è nascosto.",
   "undated-hidden_other": "{{count}} modelli senza data sono nascosti.",
   "updated-12m": "Ultimi 12 mesi",
