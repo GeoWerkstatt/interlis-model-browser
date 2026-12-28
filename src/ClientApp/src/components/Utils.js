@@ -1,14 +1,15 @@
 import dayjs from "dayjs";
 import { issuerPartsOf } from "./filter/issuers";
 import { DATE_FORMAT } from "./filter/ResultFilter";
+import { hitKindOf } from "./hitKinds";
 
 const dayOf = (date) => (date ? dayjs(date).format(DATE_FORMAT) : null);
 
 /**
  * The models of the repository tree, each with what the filter selects by, the name of its repository as
- * `repositoryName`, the parts of its issuer as `issuerParts` (issuers.js) and the local day of its last update as
- * `updatedDay` (DATE_FORMAT, null without a date), and with the repository as `repositoryLabel` ("title · host"; only
- * the host when the repository has no title).
+ * `repositoryName`, the parts of its issuer as `issuerParts` (issuers.js), the local day of its last update as
+ * `updatedDay` (DATE_FORMAT, null without a date) and why the search found it as `hitKind` (hitKinds.js), and with the
+ * repository as `repositoryLabel` ("title · host"; only the host when the repository has no title).
  */
 export const getAllModels = (repositoryNode) => {
   const repositoryLabel = [repositoryNode.title, hostnameOf(repositoryNode.uri)].filter(Boolean).join(" · ");
@@ -20,6 +21,7 @@ export const getAllModels = (repositoryNode) => {
       repositoryLabel,
       issuerParts: issuerPartsOf(model.issuer),
       updatedDay: dayOf(model.publishingDate),
+      hitKind: hitKindOf(model),
     })) ?? []),
     ...repositoryNode.subsidiarySites.flatMap((r) => getAllModels(r)),
   ];
