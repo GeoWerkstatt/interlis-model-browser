@@ -1,4 +1,5 @@
 import dayjs from "dayjs";
+import { hitKindOrder } from "../hitKinds";
 import { increase } from "./counts";
 import { issuerSelectionOf } from "./issuers";
 
@@ -25,8 +26,8 @@ export const ResultFilterParams = {
   UpdatedFrom: "updatedFrom",
   /** Last day of the last update, as DATE_FORMAT. Not read together with a period. */
   UpdatedTo: "updatedTo",
-  /** "true" hides the models found only because they reference a model that matches the search term. */
-  HideReferencedModelResults: "hideReferencedModelResults",
+  /** Kinds of hits whose models stay (hitKinds.js). */
+  Hits: "hit",
 };
 
 /** What the filter offers for the date of the last update. The URL holds the two periods by these values. */
@@ -79,7 +80,7 @@ export const readResultFilter = (searchParams) => ({
   schemaLanguages: readValues(searchParams, ResultFilterParams.SchemaLanguages),
   referencedModels: readValues(searchParams, ResultFilterParams.ReferencedModels),
   ...readUpdated(searchParams),
-  hideReferencedModelResults: searchParams.get(ResultFilterParams.HideReferencedModelResults) === "true",
+  hits: readValues(searchParams, ResultFilterParams.Hits).filter((kind) => hitKindOrder.includes(kind)),
 });
 
 /**
@@ -106,6 +107,7 @@ export const noUpdatedFilter = {
 
 /** The number of values the filter selects in each group, as the group's badge shows it; a period counts as one. */
 export const selectionCountsOf = (filter) => ({
+  hits: filter.hits.length,
   repositories: filter.repositories.length,
   issuers: filter.issuers.length,
   schemaLanguages: filter.schemaLanguages.length,
@@ -115,8 +117,7 @@ export const selectionCountsOf = (filter) => ({
 
 /** The number of filters that narrow the result, one per selected value: as many as the chips above the results. */
 export const activeFilterCountOf = (filter) =>
-  Object.values(selectionCountsOf(filter)).reduce((sum, count) => sum + count, 0) +
-  (filter.hideReferencedModelResults ? 1 : 0);
+  Object.values(selectionCountsOf(filter)).reduce((sum, count) => sum + count, 0);
 
 /** The names of the models that a model references, each once. */
 export const referencedModelsOf = (model) => [...new Set(model.dependsOnModel)].filter(Boolean);
@@ -137,8 +138,7 @@ const countedValuesOf = {
     ...(model.updatedDay === null ? [UNDATED] : []),
     ...Object.keys(updatedRanges).filter((choice) => isUpdatedWithin(model, updatedRanges[choice])),
   ],
-  // Whether the model was found only through a model it references.
-  directHits: (model) => [model.isDependOnModelResult],
+  hits: (model) => [model.hitKind],
 };
 
 const isAnySelected = (selected, values) => selected.length === 0 || values.some((value) => selected.includes(value));
@@ -154,7 +154,7 @@ const groupTests = {
   referencedModels: (model, filter) => isAnySelected(filter.referencedModels, countedValuesOf.referencedModels(model)),
   updated: (model, { updated, updatedRanges }) =>
     updated === UpdatedChoices.Any || isUpdatedWithin(model, updatedRanges[updated]),
-  directHits: (model, filter) => !(filter.hideReferencedModelResults && model.isDependOnModelResult),
+  hits: (model, filter) => isAnySelected(filter.hits, countedValuesOf.hits(model)),
 };
 
 const failedGroupsOf = (model, filter) => Object.keys(groupTests).filter((group) => !groupTests[group](model, filter));
@@ -165,8 +165,8 @@ export const filterModels = (models, filter) => models.filter((model) => failedG
 /**
  * The number of models per value in each group, a Map per group. A value counts the models that pass the filters of the
  * other groups, so it tells what selecting the value adds, and the values of one group stay selectable side by side.
- * For the date of the last update the values are UpdatedChoices and UNDATED, for the direct hits whether a model was
- * found only through one it references. A range has a number, possibly 0, only while the filter holds one.
+ * For the date of the last update the values are UpdatedChoices and UNDATED. A range has a number, possibly 0, only
+ * while the filter holds one.
  */
 export function countOptions(models, filter) {
   const counts = Object.fromEntries(Object.keys(countedValuesOf).map((group) => [group, new Map()]));
