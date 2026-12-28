@@ -418,3 +418,38 @@ test("searches for a referenced model when no single model has its name", async 
   await expect(resultCount(page)).toBeVisible();
   expect(requests.search.at(-1).get("query")).toBe("Units");
 });
+
+test("names the original of a translation in a row of its own and opens it", async ({ page }) => {
+  // The model has the name of the original, so the chip finds exactly one model and opens it.
+  await mockApi(page, {
+    model: (md5, name) => ({
+      json:
+        name === "Wasser_Leitungen_V1"
+          ? { ...findModelDetails(md5Of(2), name), dependsOnModel: ["Wasser", "Units"], translationOf: "Wasser" }
+          : findModelDetails(md5, name),
+    }),
+  });
+  await page.goto(wasserLeitungen);
+
+  await expect(fact(page, "Übersetzung von").getByRole("button")).toHaveText(["Wasser"]);
+  await expect(fact(page, "Referenzierte Modelle").getByRole("button")).toHaveText(["Units"]);
+
+  await fact(page, "Übersetzung von").getByRole("button", { name: "Wasser" }).click();
+  await expect(page).toHaveURL(new RegExp(`${wasser}$`));
+});
+
+test("shows a dash when a translation references nothing but its original", async ({ page }) => {
+  await mockApi(page, wasserWith({ dependsOnModel: ["Eau"], translationOf: "Eau" }));
+  await page.goto(wasser);
+
+  await expect(fact(page, "Übersetzung von")).toHaveText("Eau");
+  await expect(fact(page, "Referenzierte Modelle")).toHaveText("-");
+});
+
+test("has no row for the original when the model is no translation", async ({ page }) => {
+  await mockApi(page);
+  await page.goto(wasser);
+
+  await expect(fact(page, "Referenzierte Modelle")).toHaveText("Units");
+  await expect(fact(page, "Übersetzung von")).toHaveCount(0);
+});

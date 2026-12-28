@@ -112,9 +112,15 @@ function ModelHeader({ model }) {
   );
 }
 
-/** The facts of a model as a list of terms and values; a fact the model does not state shows as noValue. */
+/**
+ * The facts of a model as a list of terms and values; a fact the model does not state shows as noValue. Only a
+ * translation has the row for its original.
+ */
 function ModelFacts({ model }) {
   const { t, i18n } = useTranslation("common");
+  const { translationOf } = model;
+  // The original of a translation has a row of its own.
+  const referencedModels = model.dependsOnModel?.filter((name) => name !== translationOf) ?? [];
   const facts = [
     [t("title"), model.title],
     [t("model-repository"), model.modelRepository && <Repository repository={model.modelRepository} />],
@@ -122,7 +128,10 @@ function ModelFacts({ model }) {
     [t("issuer"), model.issuer],
     [t("last-updated"), model.publishingDate && formatDate(model.publishingDate, i18n.language)],
     [t("file"), model.file && <FileLink path={model.file} uri={model.uri} />],
-    [t("referenced-models"), model.dependsOnModel?.length > 0 && <ReferencedModels names={model.dependsOnModel} />],
+    ...(translationOf
+      ? [[t("translation-of"), <ReferencedModels key="translation-of" names={[translationOf]} />]]
+      : []),
+    [t("referenced-models"), referencedModels.length > 0 && <ReferencedModels names={referencedModels} />],
     [t("catalogue-files"), model.catalogueFiles?.length > 0 && <CatalogueFiles uris={model.catalogueFiles} />],
   ];
 
