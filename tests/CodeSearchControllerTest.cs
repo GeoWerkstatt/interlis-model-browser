@@ -46,8 +46,8 @@ public class CodeSearchControllerTest
         AddOrderModel(federal, "Uralt_V1", "uralt", new DateTime(2012, 1, 1, 0, 0, 0, DateTimeKind.Utc));
         AddOrderModel(federal, "Ohne_Datum_V1", "undated", null);
         AddOrderModel(federal, "Doppelt_V1", "twin-z", new DateTime(2022, 1, 1, 0, 0, 0, DateTimeKind.Utc));
-        AddOrderModel(federal, "Gleich_B_V1", "equal-b", new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc));
-        AddOrderModel(federal, "Gleich_A_V1", "equal-a", new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        AddOrderModel(federal, "Gleich_B_V1", "equal-a", new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        AddOrderModel(federal, "Gleich_A_V1", "equal-b", new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc));
         AddOrderModel(federal, "Viele_V1", "many", new DateTime(2012, 1, 1, 0, 0, 0, DateTimeKind.Utc), matchCount: 7);
         AddOrderModel(federal, "Neu_V1", "new", new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
         var cantonal = CreateRepository("https://models.kanton.example.ch/");
@@ -111,7 +111,7 @@ public class CodeSearchControllerTest
 
         var files = result.Files.Select(file => file.Models.Single().Uri?.Segments[^1]);
         Assert.AreEqual(
-            "new.ili,many.ili,equal-a.ili,equal-b.ili,twin-a.ili,twin-z.ili,undated.ili,uralt.ili",
+            "new.ili,many.ili,equal-b.ili,equal-a.ili,twin-a.ili,twin-z.ili,undated.ili,uralt.ili",
             string.Join(',', files));
     }
 
