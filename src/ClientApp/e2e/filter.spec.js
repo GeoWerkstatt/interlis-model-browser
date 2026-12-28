@@ -21,9 +21,6 @@ test.beforeEach(async ({ page }) => {
 
 const checkbox = (page, name) => page.getByRole("checkbox", { name, exact: true });
 
-/** The switch that leaves only the models that match the search term themselves. */
-const directHitsSwitch = (page) => page.getByRole("switch", { name: "Nur direkte Treffer", exact: true });
-
 test("offers the values of the results, none selected, each with its number of models", async ({ page }) => {
   await expectOptions(page, "Modellablagen", ["Bund, 5 Modelle", "Solothurn, 4 Modelle", "INTERLIS, 3 Modelle"]);
   // The most frequent issuers first, models without one last.
@@ -204,14 +201,14 @@ test("resets every filter from the hint when the filters hide every model", asyn
 
 test("shows a chip for each active filter, removable one by one or all at once", async ({ page }) => {
   await page.goto(
-    "/?query=Wasser&repository=so.ch&schemaLanguage=ili2_4&updatedFrom=2020-01-01&updatedTo=2026-12-31&hideReferencedModelResults=true",
+    "/?query=Wasser&repository=so.ch&schemaLanguage=ili2_4&updatedFrom=2020-01-01&updatedTo=2026-12-31&hit=direct",
   );
   const chips = page.getByRole("list", { name: "Aktive Filter" }).getByRole("listitem");
   await expect(chips).toHaveCount(4);
   await expect(removeChip(page, "Modellablage Solothurn")).toBeVisible();
   await expect(removeChip(page, "Schemasprache INTERLIS 2.4")).toBeVisible();
   await expect(removeChip(page, "Aktualisiert 01.01.2020 bis 31.12.2026")).toBeVisible();
-  await expect(removeChip(page, "Treffer nur direkte")).toBeVisible();
+  await expect(removeChip(page, "Treffer Direkte Treffer")).toBeVisible();
   await expect(resultCount(page)).toHaveText("1 Modell gefunden");
 
   await removeChip(page, "Modellablage Solothurn").click();
@@ -264,59 +261,10 @@ test("filters by referenced model", async ({ page }) => {
   await expect(modelLinks(page)).toHaveText(["SO_Wasserrechte_V1"]);
 });
 
-test("hides the results found through referenced models and tells how many they are", async ({ page }) => {
-  await expect(directHitsSwitch(page)).toHaveAccessibleDescription(
-    "Blendet 2 Modelle aus, die nur über ein referenziertes Modell gefunden wurden.",
-  );
-
-  await directHitsSwitch(page).check();
-
-  await expect(resultCount(page)).toHaveText("10 Modelle gefunden");
-  await expect(page).toHaveURL(/\/\?query=Wasser&hideReferencedModelResults=true$/);
-  await expect(directHitsSwitch(page)).toHaveAccessibleDescription(
-    "2 Modelle ausgeblendet, die nur über ein referenziertes Modell gefunden wurden.",
-  );
-});
-
-test("counts the results found through referenced models under the other filters", async ({ page }) => {
-  await filterOption(page, "Bund").check();
-
-  await expect(directHitsSwitch(page)).toHaveAccessibleDescription(
-    "Blendet 1 Modell aus, das nur über ein referenziertes Modell gefunden wurde.",
-  );
-});
-
-test("offers to hide the results found through referenced models only when there are any", async ({ page }) => {
-  await mockApi(page, { search: () => ({ json: { ...searchResult, subsidiarySites: [] } }) });
-  await page.goto("/?query=Wasser");
-  await openFilter(page);
-
-  await expect(filterOption(page, "INTERLIS 2.4")).toBeVisible();
-  await expect(directHitsSwitch(page)).toHaveCount(0);
-});
-
-test("keeps the switch for direct hits while it is on, and the focus when it goes", async ({ page }) => {
-  await mockApi(page, {
-    search: (params) => ({
-      json: params.get("query") === "Abwasser" ? { ...searchResult, subsidiarySites: [] } : searchResult,
-    }),
-  });
-  await directHitsSwitch(page).check();
-  await searchFor(page, "Abwasser");
-  await expect(resultCount(page)).toHaveText("3 Modelle gefunden");
-  await expect(directHitsSwitch(page)).toBeChecked();
-
-  await directHitsSwitch(page).press("Space");
-
-  await expect(directHitsSwitch(page)).toHaveCount(0);
-  await expect(page).toHaveURL(/\/\?query=Abwasser$/);
-  await expect(filterPanel(page).getByRole("button", { name: "Modellablagen" })).toBeFocused();
-});
-
-test("hides the results found through referenced models together with another filter", async ({ page }) => {
+test("shows direct hits only together with another filter", async ({ page }) => {
   await filterOption(page, "INTERLIS 2.4").check();
   await filterOption(page, "INTERLIS 2.3").check();
-  await directHitsSwitch(page).check();
+  await filterOption(page, "Direkte Treffer").check();
 
   // 12 models without Grundwasser_V1_1 (INTERLIS 1), Hydrologie_V1 and SO_Naturgefahren_V1 (dependsOnModel results).
   await expect(resultCount(page)).toHaveText("9 Modelle gefunden");

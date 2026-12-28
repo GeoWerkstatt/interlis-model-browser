@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { QueryClient, keepPreviousData, queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FilterValues } from "./components/FilterValues";
+import { hitKindOrder } from "./components/hitKinds";
 import { getAllModels, sortRepositoryTree } from "./components/Utils";
 
 const ONE_HOUR_MS = 60 * 60 * 1000;
@@ -125,8 +126,8 @@ async function fetchSearchResults(query, filters, signal) {
 }
 
 /**
- * Exact name match first, then names that start with the query, then direct matches before dependsOnModel matches,
- * then newest. Names compare regardless of upper and lower case.
+ * Exact name match first, then names that start with the query, then by kind of hit: direct, translation, reference.
+ * Then the newest first. Names compare regardless of upper and lower case.
  */
 function byRelevanceTo(query) {
   const isExactMatch = (model) => model.name.toLowerCase() === query.toLowerCase();
@@ -134,7 +135,7 @@ function byRelevanceTo(query) {
   return (a, b) =>
     isExactMatch(b) - isExactMatch(a) ||
     startsWithQuery(b) - startsWithQuery(a) ||
-    a.isDependOnModelResult - b.isDependOnModelResult ||
+    hitKindOrder.indexOf(a.hitKind) - hitKindOrder.indexOf(b.hitKind) ||
     new Date(b.publishingDate) - new Date(a.publishingDate);
 }
 

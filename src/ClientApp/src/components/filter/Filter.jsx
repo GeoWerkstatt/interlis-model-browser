@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 import { SearchParams } from "../SearchParams";
 import { readPreference, storePreference } from "../storedPreference";
-import { DirectHitsFilter } from "./DirectHitsFilter";
+import { HitKindFilter } from "./HitKindFilter";
 import { IssuerFilter } from "./IssuerFilter";
 import { ReferencedModelFilter } from "./ReferencedModelFilter";
 import { RepositoryFilter } from "./RepositoryFilter";
@@ -98,7 +98,6 @@ export function Filter({
   // once, follow in a render of their own that a further click can interrupt.
   const countedFilter = useDeferredValue(filter);
   const counts = useMemo(() => countOptions(models, countedFilter), [models, countedFilter]);
-  const hasReferencedModelResults = useMemo(() => models.some((model) => model.isDependOnModelResult), [models]);
   const [collapsedGroups, setCollapsedGroups] = useState(() => initiallyCollapsedGroups(filter));
   const groups = useRef(null);
   const keepFocus = useKeptFocus(groups);
@@ -146,13 +145,13 @@ export function Filter({
         )}
       </Box>
       <Box ref={groups} sx={inDrawer ? drawerBodyLayout : undefined}>
-        {(hasReferencedModelResults || filter.hideReferencedModelResults) && (
-          <DirectHitsFilter
-            isOn={filter.hideReferencedModelResults}
-            count={counts.directHits.get(true) ?? 0}
-            onChange={changeParam(ResultFilterParams.HideReferencedModelResults)}
-          />
-        )}
+        <HitKindFilter
+          {...groupProps("hits")}
+          models={models}
+          selected={filter.hits}
+          counts={counts.hits}
+          onChange={changeParam(ResultFilterParams.Hits)}
+        />
         <RepositoryFilter
           key={`repositories ${searchTerm}`}
           {...groupProps("repositories")}

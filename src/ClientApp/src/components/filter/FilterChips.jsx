@@ -74,16 +74,7 @@ function chipsOf(filter, repositoryTree, issuerDomains, t, language) {
       filter.referencedModels,
       (name) => name,
     ),
-    ...(filter.hideReferencedModelResults
-      ? [
-          {
-            key: "direct-hits",
-            group: t("filter-chip-hits"),
-            value: t("filter-chip-direct-hits-only"),
-            changes: { [ResultFilterParams.HideReferencedModelResults]: null },
-          },
-        ]
-      : []),
+    ...valueChips(t("filter-chip-hits"), ResultFilterParams.Hits, filter.hits, (kind) => t(`hits-${kind}`)),
   ];
 }
 

@@ -789,6 +789,8 @@ const themeOptions = {
       styleOverrides: {
         tooltip: {
           ...text.labelS,
+          // Fits the longest model names on one line: a text that wraps leaves empty space beside its lines.
+          maxWidth: "min(480px, calc(100vw - 32px))",
           padding: `${px(space[1])} ${px(space[2])}`,
           color: color.text.inverse,
           backgroundColor: color.text.default,

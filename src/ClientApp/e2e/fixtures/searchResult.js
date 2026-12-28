@@ -17,7 +17,18 @@ export const md5Of = (id) => String(id).padStart(32, "0");
 /** A model of the repository in the shape of the response; specs build results of their own with it. */
 export const model = (
   repository,
-  { id, name, schemaLanguage, issuer, published, isDependOnModelResult = false, dependsOnModel = [] },
+  {
+    id,
+    name,
+    schemaLanguage,
+    issuer,
+    published,
+    isDependOnModelResult = false,
+    isTranslationResult = false,
+    dependsOnModel = [],
+    translationOf = null,
+    translationOfVersion = null,
+  },
 ) => ({
   id,
   mD5: md5Of(id),
@@ -28,6 +39,8 @@ export const model = (
   publishingDate: `${published}T00:00:00Z`,
   title: null,
   dependsOnModel,
+  translationOf,
+  translationOfVersion,
   tags: [],
   shortDescription: null,
   issuer,
@@ -35,6 +48,7 @@ export const model = (
   furtherInformation: null,
   fileContent: null,
   isDependOnModelResult,
+  isTranslationResult,
   catalogueFiles: null,
   modelRepository: null,
   uri: `${repository.uri}${name}.ili`,
