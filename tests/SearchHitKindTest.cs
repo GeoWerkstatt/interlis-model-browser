@@ -92,7 +92,8 @@ public class SearchHitKindTest
     public async Task SearchReturnsTheOriginal()
     {
         var result = await controller.Search("SurfacesDAssolement");
-        Assert.AreEqual(Original, result!.GetAllModels().Single().TranslationOf);
+        Assert.IsNotNull(result);
+        Assert.AreEqual(Original, result.GetAllModels().Single().TranslationOf);
     }
 
     private static Model CreateModel(string name, string file, string? translationOf, params string[] dependsOnModel)

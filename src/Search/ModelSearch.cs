@@ -27,7 +27,7 @@ public sealed class ModelSearch
         Original,
 
         /// <summary>
-        /// Every referenced model (<see cref="Model.DependsOnModel"/>), which includes the original.
+        /// Every referenced model (<see cref="Model.DependsOnModel"/>), which normally includes the original.
         /// </summary>
         All,
     }
