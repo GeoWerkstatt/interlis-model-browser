@@ -8,6 +8,7 @@ namespace ModelRepoBrowser.Controllers;
 
 [ApiController]
 [Route("search/code")]
+[Tags("Search")]
 public class CodeSearchController : ControllerBase
 {
     private readonly ILogger<CodeSearchController> logger;
