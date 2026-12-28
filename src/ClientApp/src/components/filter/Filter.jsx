@@ -72,9 +72,9 @@ const drawerFooterLayout = {
  * options of a group count the models that the other groups let through.
  *
  * `titleId` names the sidebar or the drawer around it; `titleRef` lets the results move the focus to the title.
- * `models` is the unfiltered result, `resultCount` the number of models the filter lets through. `onFold` folds the
- * sidebar away, `onClose` closes the drawer. `onReset` resets the filter; `resetCount` changes with every reset, also
- * with one from outside, and drops what the filter keeps out of the URL.
+ * `models` is the unfiltered result, `resultCount` the number of models the filter lets through, null while there is no
+ * number to state. `onFold` folds the sidebar away, `onClose` closes the drawer. `onReset` resets the filter;
+ * `resetCount` changes with every reset, also with one from outside, and drops what the filter keeps out of the URL.
  */
 export function Filter({
   variant,
@@ -199,7 +199,7 @@ export function Filter({
             {t("reset")}
           </Button>
           <Button variant="contained" onClick={onClose} sx={{ flex: 1 }}>
-            {t("show-models", { count: resultCount })}
+            {resultCount === null ? t("show-results") : t("show-models", { count: resultCount })}
           </Button>
         </Box>
       )}

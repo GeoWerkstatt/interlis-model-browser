@@ -9,10 +9,12 @@ import { HomeIntro } from "./HomeIntro";
 import { ExampleSearches } from "./ExampleSearches";
 import { useOnHomeLink } from "./HomeLink";
 import { readFilters } from "./FilterValues";
+import { searchTextsOf } from "./filter/modelText";
+import { readResultFilter } from "./filter/ResultFilter";
 import { SearchParams, startSearch } from "./SearchParams";
 import { useLayoutSwitchMotion } from "./useLayoutSwitchMotion";
 import { visuallyHidden } from "./visuallyHidden";
-import { useLoadSearchResults, useSearchResults, useSuggestions } from "../queries";
+import { useLoadCodeSearch, useLoadSearchResults, useSearchResults, useSuggestions } from "../queries";
 
 // Without a search the page is the home page: the field sits in the middle under the intro, 800 px wide. With a search
 // it moves to the top and takes the full width above the results, in a band that sticks while they scroll. The home
@@ -53,6 +55,7 @@ export function Home() {
   const inputText = typedText ?? query ?? "";
   const searchResults = useSearchResults(query, filters);
   const loadSearchResults = useLoadSearchResults();
+  const loadCodeSearch = useLoadCodeSearch();
   // Only typed text asks for suggestions, not the term of a search already made.
   const searchOptions = useSuggestions(typedText ?? "", filters);
   const searchField = useRef(null);
@@ -95,11 +98,16 @@ export function Home() {
     }
     setTyped({ text: null, over: term });
     setSearchParams(next, { replace: next.toString() === searchParams.toString() });
-    // Searching the same term again leaves the query key as it is, so TanStack Query has no reason of its own to load
-    // it again. loadSearchResults loads a failed or outdated search anew, judged at this moment rather than at the
-    // last render, and joins a request still running. The result list shows its outcome, a failure included.
+    // A repeated term or unchanged texts of the model text filter leave their query key as it is, so TanStack Query has
+    // no reason of its own to load them again. The load functions load a failed or outdated search anew, judged at this
+    // moment rather than at the last render, and join a request still running. The result list shows the outcome, a
+    // failure included.
     if (term === query) {
       loadSearchResults(term, filters).catch(() => {});
+    }
+    const searchTexts = next.get(SearchParams.HideFilter) === "true" ? [] : searchTextsOf(readResultFilter(next));
+    if (searchTexts.length > 0) {
+      loadCodeSearch(searchTexts).catch(() => {});
     }
   }
 
@@ -133,6 +141,7 @@ export function Home() {
         <Box ref={results} sx={resultsLayout}>
           <Results
             models={models}
+            modelsQuery={searchResults.data?.query}
             repositoryTree={searchResults.data?.repositoryTree}
             failed={searchFailed}
             announcer={announcer}

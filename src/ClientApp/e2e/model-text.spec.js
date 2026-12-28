@@ -1,14 +1,18 @@
 import { expect, test } from "@playwright/test";
 import { codeFile, codeResult } from "./fixtures/codeResult.js";
+import { searchResult } from "./fixtures/searchResult.js";
 import { mockApi } from "./support/mockApi.js";
 import {
   announcement,
   expectOptions,
+  filterButton,
   filterOption,
+  filterPanel,
   modelLinks,
   removeChip,
   resultCount,
   searchFor,
+  searchInput,
 } from "./support/ui.js";
 
 // In an order that neither the names nor the dates give.
@@ -167,4 +171,177 @@ test("says when the text search fails, and shows the results again without the f
   await removeChip(page, "Im Modelltext Implikation (=>)").click();
 
   await expect(resultCount(page)).toHaveText("12 Modelle gefunden");
+});
+
+// Three elements whose texts find something or nothing, depending on which of them are left.
+const threeElements = "/?query=Wasser&languageElement=implication&languageElement=bag-of&languageElement=view";
+const implication = "Im Modelltext Implikation (=>)";
+const failedTitle = "Suche im Modelltext fehlgeschlagen";
+const failedHeading = (page) => page.getByRole("heading", { level: 1, name: failedTitle });
+
+test.describe("a change of the texts", () => {
+  test("shows that the search runs, without the old list and with the filter's last numbers", async ({ page }) => {
+    let releaseResponse;
+    const responseHeld = new Promise((resolve) => (releaseResponse = resolve));
+    await mockApi(page, {
+      code: async (params) => {
+        if (params.getAll("text").length === 2) {
+          return { json: fourModels };
+        }
+        await responseHeld;
+        return { json: codeResult(codeFile(["Wasser"])) };
+      },
+    });
+    await page.goto("/?query=Wasser&languageElement=implication&languageElement=bag-of");
+    await expect(resultCount(page)).toHaveText("4 Modelle gefunden");
+
+    await removeChip(page, implication).click();
+
+    await expect(page.getByRole("heading", { level: 1, name: "Suche läuft …" })).toBeVisible();
+    await expect(announcement(page)).toHaveText("Suche läuft …");
+    await expect(modelLinks(page)).toHaveCount(0);
+    await expect(filterOption(page, "INTERLIS 2.4", 3)).toBeEnabled();
+    releaseResponse();
+    await expect(resultCount(page)).toHaveText("1 Modell gefunden");
+  });
+
+  test("shows the results of other texts after a failure", async ({ page }) => {
+    await mockApi(page, {
+      code: (params) => (params.getAll("text").length === 2 ? { status: 500 } : { json: fourModels }),
+    });
+    await page.goto("/?query=Wasser&languageElement=implication&languageElement=bag-of");
+    await expect(failedHeading(page)).toBeVisible();
+
+    await removeChip(page, implication).click();
+
+    await expect(resultCount(page)).toHaveText("4 Modelle gefunden");
+  });
+
+  test("keeps the columns and the sorting of the table, also after texts that find nothing", async ({ page }) => {
+    await mockApi(page, {
+      code: (params) => ({ json: params.getAll("text").join() === "BAG OF,VIEW" ? codeResult() : fourModels }),
+    });
+    // The grid reports a container without a size here.
+    const consoleErrors = [];
+    page.on("console", (message) => message.type() === "error" && consoleErrors.push(message.text()));
+    await page.goto(`${threeElements}&view=table`);
+    const table = page.getByRole("grid");
+    const titleHeader = table.getByRole("columnheader", { name: "Titel" });
+    const nameHeader = table.getByRole("columnheader", { name: "Modellbezeichnung" });
+    const sortedNames = ["Grundwasser_V1_1", "Hydrologie_V1", "SO_Wald_V1", "Wasser"];
+    await page.getByRole("button", { name: "Spalten" }).click();
+    await page.getByRole("checkbox", { name: "Titel" }).check();
+    await page.keyboard.press("Escape");
+    await nameHeader.click();
+    await expect(modelLinks(page)).toHaveText(sortedNames);
+
+    await removeChip(page, implication).click();
+    await expect(resultCount(page)).toHaveText("0 Modelle gefunden");
+    await expect(table).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Spalten" })).toHaveCount(0);
+    await removeChip(page, "Im Modelltext VIEW").click();
+
+    await expect(resultCount(page)).toHaveText("4 Modelle gefunden");
+    await expect(titleHeader).toBeVisible();
+    await expect(nameHeader).toHaveAttribute("aria-sort", "ascending");
+    await expect(modelLinks(page)).toHaveText(sortedNames);
+    expect(consoleErrors).toEqual([]);
+  });
+});
+
+test.describe("a new search from the search field", () => {
+  test("loads a failed text search again", async ({ page }) => {
+    let isDown = true;
+    await mockApi(page, { code: () => (isDown ? { status: 500 } : { json: fourModels }) });
+    await page.goto("/?query=Wasser&languageElement=implication");
+    await expect(failedHeading(page)).toBeVisible();
+    isDown = false;
+
+    await searchInput(page).press("Enter");
+
+    await expect(resultCount(page)).toHaveText("4 Modelle gefunden");
+  });
+
+  test("loads the text search anew after more than an hour, also for another term", async ({ page }) => {
+    await page.clock.install();
+    const requests = await mockApi(page, answerFourModels);
+    await page.goto("/?query=Wasser&languageElement=implication");
+    await expect(resultCount(page)).toHaveText("4 Modelle gefunden");
+    await page.clock.fastForward("01:01:00");
+
+    await searchFor(page, "Boden");
+
+    await expect.poll(() => requests.code.length).toBe(2);
+    expect(requests.code.at(-1).getAll("text")).toEqual(["CONSTRAINT =>"]);
+  });
+
+  test("searches no texts while the link hides the filter", async ({ page }) => {
+    const requests = await mockApi(page);
+    await page.goto("/?query=Wasser&hideFilter=true&languageElement=implication");
+    await expect(resultCount(page)).toHaveText("12 Modelle gefunden");
+
+    await searchFor(page, "Boden");
+
+    await expect(page).toHaveURL(/query=Boden/);
+    await expect(resultCount(page)).toHaveText("12 Modelle gefunden");
+    expect(requests.code).toEqual([]);
+  });
+});
+
+test("keeps the order of the old results while another search loads", async ({ page }) => {
+  let releaseResponse;
+  const responseHeld = new Promise((resolve) => (releaseResponse = resolve));
+  await mockApi(page, {
+    ...answerFourModels,
+    search: async (params) => {
+      if (params.get("query") !== "Wasser") {
+        await responseHeld;
+      }
+      return { json: searchResult };
+    },
+  });
+  await page.goto("/?query=Wasser&languageElement=implication");
+  const oldOrder = ["Wasser", "SO_Wald_V1", "Grundwasser_V1_1", "Hydrologie_V1"];
+  await expect(modelLinks(page)).toHaveText(oldOrder);
+
+  await searchFor(page, "SO_Wald_V1");
+
+  await expect(page).toHaveURL(/query=SO_Wald_V1/);
+  await expect(modelLinks(page)).toHaveText(oldOrder);
+  releaseResponse();
+  await expect(modelLinks(page)).toHaveText(["SO_Wald_V1", "Grundwasser_V1_1", "Wasser", "Hydrologie_V1"]);
+});
+
+test.describe("on a narrow window, the button of the filter drawer", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+  const link = "/?query=Wasser&languageElement=implication";
+  const showButton = (page, name) => filterPanel(page).getByRole("button", { name, exact: true });
+
+  test("states no number while the text search runs", async ({ page }) => {
+    let releaseResponse;
+    const responseHeld = new Promise((resolve) => (releaseResponse = resolve));
+    await mockApi(page, {
+      code: async () => {
+        await responseHeld;
+        return { json: fourModels };
+      },
+    });
+    await page.goto(link);
+
+    await filterButton(page).click();
+
+    await expect(showButton(page, "Resultate anzeigen")).toBeVisible();
+    releaseResponse();
+    await expect(showButton(page, "4 Modelle anzeigen")).toBeVisible();
+  });
+
+  test("states no number after the text search failed", async ({ page }) => {
+    await mockApi(page, { code: () => ({ status: 500 }) });
+    await page.goto(link);
+    await expect(failedHeading(page)).toBeVisible();
+
+    await filterButton(page).click();
+
+    await expect(showButton(page, "Resultate anzeigen")).toBeVisible();
+  });
 });

@@ -63,6 +63,10 @@ const filterFoldedKey = "filter.folded";
 const noModels = [];
 const noSearchTexts = [];
 const spinnerLayout = { mt: 20, display: "flex", justifyContent: "center" };
+const tableLayout = { mt: 6 };
+// A table without models to show stays mounted, as its columns and its sorting live in it: invisible, out of reach and
+// without height. The box inside keeps the size of the table, which the grid asks of its container.
+const hiddenTableLayout = { visibility: "hidden", height: 0, overflow: "hidden" };
 
 // From md on, the filter is a sidebar beside the results, 296 px wide and 32 px from them. Where the search band sticks,
 // it sticks 8 px below the band and scrolls on its own when taller than the window, 24 px short of its lower edge.
@@ -141,12 +145,13 @@ function ModelChips({ names }) {
 
 /**
  * The results of a search: their number, the view tools, the filter beside them or in a drawer, and the models as a list
- * of cards or as a table, one page at a time. `models` is null while the search loads, `failed` tells that it failed. A
- * filter by model text runs a search of its own (useCodeSearch), whose loading and failure show in place of the models.
- * What a screen reader should hear without moving its focus, that a search runs, the number of models and any hint,
- * goes into `announcer`, the element of a status region that stays on the page.
+ * of cards or as a table, one page at a time. `models` is null while the search loads, `failed` tells that it failed.
+ * `modelsQuery` is the term that the models were loaded for, which is still the previous one while another search loads.
+ * A filter by model text runs a search of its own (useCodeSearch), whose loading and failure show in place of the
+ * models. What a screen reader should hear without moving its focus, that a search runs, the number of models and any
+ * hint, goes into `announcer`, the element of a status region that stays on the page.
  */
-export function Results({ models, repositoryTree, failed, announcer }) {
+export function Results({ models, modelsQuery, repositoryTree, failed, announcer }) {
   const { t, i18n } = useTranslation("common");
   const [searchParams, setSearchParams] = useSearchParams();
   const isLoading = models === null && !failed;
@@ -166,7 +171,6 @@ export function Results({ models, repositoryTree, failed, announcer }) {
   const codeSearchFailed = canFilter && codeSearch.failed;
   const { filesByModel } = codeSearch;
   const foundModels = useMemo(() => models && withCodeFiles(models, filesByModel), [models, filesByModel]);
-  const query = searchParams.get(SearchParams.Query);
   // The filter keeps some of its state out of the URL, such as a date the reader is still typing. Counting the resets
   // tells it to drop that too, whichever button resets it.
   const [resetCount, setResetCount] = useState(0);
@@ -179,8 +183,8 @@ export function Results({ models, repositoryTree, failed, announcer }) {
       return foundModels;
     }
     const passingModels = filterModels(foundModels, filter);
-    return filesByModel ? passingModels.sort(byRelevanceTo(query, byCodeFile)) : passingModels;
-  }, [canFilter, codeSearchFailed, foundModels, filesByModel, filter, query]);
+    return filesByModel ? passingModels.sort(byRelevanceTo(modelsQuery, byCodeFile)) : passingModels;
+  }, [canFilter, codeSearchFailed, foundModels, filesByModel, filter, modelsQuery]);
   const activeFilterCount = canFilter ? activeFilterCountOf(filter) : 0;
   const isFilteredOut =
     canFilter && !isCodeSearchLoading && !codeSearchFailed && models?.length > 0 && filteredModels.length === 0;
@@ -346,7 +350,7 @@ export function Results({ models, repositoryTree, failed, announcer }) {
       titleRef={filterTitle}
       models={foundModels ?? noModels}
       repositoryTree={repositoryTree}
-      resultCount={filteredModels.length}
+      resultCount={isCodeSearchLoading || codeSearchFailed ? null : filteredModels.length}
       resetCount={resetCount}
       onReset={resetFilterAndCount}
       onFold={() => foldFilter(true)}
@@ -467,29 +471,31 @@ export function Results({ models, repositoryTree, failed, announcer }) {
             {t("reset-all-filters")}
           </Button>
         )}
-        {showsModels && showsTable && (
-          <Box sx={{ mt: 6 }}>
-            <DataGrid
-              rows={filteredModels}
-              columns={resultTableColumns}
-              paginationModel={{ page: page - 1, pageSize }}
-              onPaginationModelChange={changeTablePagination}
-              pageSizeOptions={TABLE_PAGE_SIZES}
-              disableColumnMenu
-              disableColumnFilter
-              disableDensitySelector
-              disableRowSelectionOnClick
-              initialState={{
-                columns: {
-                  columnVisibilityModel: Object.assign(
-                    {},
-                    ...resultTableColumns.map((c) => ({ [c.field]: c.initVisible ?? true })),
-                  ),
-                },
-              }}
-              showToolbar
-              slots={{ toolbar: ColumnsToolbar }}
-            />
+        {showsTable && models?.length > 0 && (
+          <Box sx={showsModels ? tableLayout : hiddenTableLayout}>
+            <div>
+              <DataGrid
+                rows={filteredModels}
+                columns={resultTableColumns}
+                paginationModel={{ page: page - 1, pageSize }}
+                onPaginationModelChange={changeTablePagination}
+                pageSizeOptions={TABLE_PAGE_SIZES}
+                disableColumnMenu
+                disableColumnFilter
+                disableDensitySelector
+                disableRowSelectionOnClick
+                initialState={{
+                  columns: {
+                    columnVisibilityModel: Object.assign(
+                      {},
+                      ...resultTableColumns.map((c) => ({ [c.field]: c.initVisible ?? true })),
+                    ),
+                  },
+                }}
+                showToolbar
+                slots={{ toolbar: ColumnsToolbar }}
+              />
+            </div>
           </Box>
         )}
         {showsModels && !showsTable && (
