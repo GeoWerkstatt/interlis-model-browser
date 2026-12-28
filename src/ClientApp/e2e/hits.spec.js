@@ -197,9 +197,9 @@ test("shows the marks in an optional table column that sorts by kind of hit", as
   }
 
   await header.click();
-  await expect(modelLinks(page).first()).toHaveText("Boden_V1");
+  await expect(modelLinks(page)).toHaveText(["Boden_V1", "CouvertureDuSol_V1", "Kataster_V1", "Catasto_V1"]);
   await header.click();
-  await expect(modelLinks(page).last()).toHaveText("Boden_V1");
+  await expect(modelLinks(page)).toHaveText(["Catasto_V1", "Kataster_V1", "CouvertureDuSol_V1", "Boden_V1"]);
 });
 
 test("sorts the table by the marks when every model is a direct hit, as without a search term", async ({ page }) => {
