@@ -19,6 +19,7 @@ builder.Services.AddControllers().AddJsonOptions(options => { options.JsonSerial
 builder.Services.AddTransient<IRepositoryCrawler, RepositoryCrawler>().AddHttpClient();
 builder.Services.AddHostedService<DbUpdateService>();
 builder.Services.AddSingleton<DbUpdateServiceHealthCheck>();
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSwaggerGen(options =>
 {
     // Include existing documentation in Swagger UI.
@@ -29,7 +30,7 @@ builder.Services.AddSwaggerGen(options =>
     options.OrderActionsBy(apiDescription =>
     {
 #pragma warning disable CA1861 // Avoid constant arrays as arguments
-        var customOrder = new[] { "Search", "Model", "Version" };
+        var customOrder = new[] { "Search", "CodeSearch", "Model", "Version" };
 #pragma warning restore CA1861 // Avoid constant arrays as arguments
         var controllerName = (apiDescription.ActionDescriptor as ControllerActionDescriptor)?.ControllerName;
         return $"{Array.IndexOf(customOrder, controllerName)}";

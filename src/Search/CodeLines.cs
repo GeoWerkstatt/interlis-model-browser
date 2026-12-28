@@ -1,0 +1,78 @@
+﻿using ModelRepoBrowser.Models;
+
+namespace ModelRepoBrowser.Search;
+
+/// <summary>
+/// The lines of a file, numbered from 1. A line ends at \n or \r\n, as in the model preview.
+/// </summary>
+internal sealed class CodeLines
+{
+    private readonly string content;
+    private readonly List<int> lineStarts = new() { 0 };
+
+    internal CodeLines(string content)
+    {
+        this.content = content;
+        for (var lineBreak = content.IndexOf('\n', StringComparison.Ordinal); lineBreak >= 0; lineBreak = content.IndexOf('\n', lineBreak + 1))
+        {
+            lineStarts.Add(lineBreak + 1);
+        }
+    }
+
+    /// <summary>
+    /// Returns the number of the line that holds the character at <paramref name="position"/>.
+    /// </summary>
+    internal int LineAt(int position)
+    {
+        var index = lineStarts.BinarySearch(position);
+        return index >= 0 ? index + 1 : ~index;
+    }
+
+    /// <summary>
+    /// Returns the text of a line without its line break and without copying it, as a line can be as long as the file.
+    /// </summary>
+    internal ReadOnlySpan<char> SpanOf(int line)
+    {
+        var start = lineStarts[line - 1];
+        var end = line < lineStarts.Count ? lineStarts[line] - 1 : content.Length;
+        return content.AsSpan(start, (end > start && content[end - 1] == '\r' ? end - 1 : end) - start);
+    }
+
+    /// <summary>
+    /// Returns the ranges of a match by line, in the order of the file and only as far as they are read. A phrase that
+    /// spans lines gives a range on each, without the indentation and the whitespace at the end of the line.
+    /// </summary>
+    internal IEnumerable<CodeLineRange> RangesOf(CodeMatch match) => match.Ranges.SelectMany(LineRangesOf);
+
+    private IEnumerable<CodeLineRange> LineRangesOf(TextRange range)
+    {
+        var lastLine = LineAt(range.End - 1);
+        for (var line = LineAt(range.Start); line <= lastLine; line++)
+        {
+            if (LineRangeOf(range, line) is { } lineRange)
+            {
+                yield return lineRange;
+            }
+        }
+    }
+
+    // Null if the range holds only whitespace on the line.
+    private CodeLineRange? LineRangeOf(TextRange range, int line)
+    {
+        var lineStart = lineStarts[line - 1];
+        var text = SpanOf(line);
+        var start = Math.Max(range.Start - lineStart, 0);
+        var end = Math.Min(range.End - lineStart, text.Length);
+        while (start < end && char.IsWhiteSpace(text[start]))
+        {
+            start++;
+        }
+
+        while (start < end && char.IsWhiteSpace(text[end - 1]))
+        {
+            end--;
+        }
+
+        return start < end ? new CodeLineRange(line, start, end - start) : null;
+    }
+}
