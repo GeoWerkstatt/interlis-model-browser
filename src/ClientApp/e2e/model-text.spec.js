@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { codeFile, codeResult, constraintSnippet } from "./fixtures/codeResult.js";
-import { searchResult } from "./fixtures/searchResult.js";
+import { searchModels, searchResult } from "./fixtures/searchResult.js";
 import { mockApi } from "./support/mockApi.js";
 import {
   announcement,
@@ -487,6 +487,108 @@ test.describe("the group «Im Modelltext»", () => {
     await expect(resultCount(page)).toHaveText("4 Modelle gefunden");
     expect(requests.code).toHaveLength(1);
   });
+
+  test("forgets an unapplied text when the text below it is removed, also after the way back", async ({ page }) => {
+    await ownText(page).fill("BAG");
+    await ownText(page).press("Enter");
+    await searchFor(page, "Wald");
+    await expect(page).toHaveURL(/query=Wald/);
+    await ownText(page).fill("LIST");
+    await removeChip(page, "Im Modelltext BAG").click();
+
+    await page.goBack();
+
+    await expect(page).toHaveURL(/query=Wasser&modelText=BAG$/);
+    await expect(ownText(page)).toHaveValue("BAG");
+  });
+
+  test("forgets it also when two steps back lead to the same search term", async ({ page }) => {
+    await ownText(page).fill("BAG");
+    await ownText(page).press("Enter");
+    await searchFor(page, "Wald");
+    await expect(page).toHaveURL(/query=Wald/);
+    await searchFor(page, "Wasser");
+    await expect(page).toHaveURL(/query=Wasser&modelText=BAG$/);
+    await ownText(page).fill("LIST");
+    await removeChip(page, "Im Modelltext BAG").click();
+    await expect(ownText(page)).toHaveValue("");
+
+    await page.evaluate(() => window.history.go(-2));
+
+    await expect(page).toHaveURL(/query=Wasser&modelText=BAG$/);
+    await expect(ownText(page)).toHaveValue("BAG");
+  });
+
+  test("returns to the applied text with Escape", async ({ page }) => {
+    await ownText(page).fill("BAG");
+    await ownText(page).press("Enter");
+    await ownText(page).fill("LIST");
+
+    await ownText(page).press("Escape");
+
+    await expect(ownText(page)).toHaveValue("BAG");
+    await expect(ownText(page)).toBeFocused();
+    await expect(page).toHaveURL(/modelText=BAG$/);
+  });
+
+  test("tells a refused text again when it is entered again", async ({ page }) => {
+    const message = filterPanel(page).getByText("Mindestens 2 Zeichen eingeben.");
+    await ownText(page).fill("=");
+    await ownText(page).press("Enter");
+    const firstMessage = await message.elementHandle();
+
+    await ownText(page).press("Enter");
+
+    // Screen readers announce what a live region gets anew, not text that stays.
+    await expect.poll(() => firstMessage.evaluate((node) => node.isConnected)).toBe(false);
+    await expect(message).toBeVisible();
+    await expect(ownText(page)).toHaveAccessibleDescription("Mindestens 2 Zeichen eingeben.");
+  });
+
+  test("starts over with a new search, but keeps the applied text", async ({ page }) => {
+    const group = filterGroup(page, "Im Modelltext");
+    await ownText(page).fill("BAG");
+    await ownText(page).press("Enter");
+    await ownText(page).fill("LIST");
+    await group.getByRole("button", { name: "Alle 11 anzeigen" }).click();
+
+    await searchFor(page, "Boden");
+
+    await expect(page).toHaveURL(/query=Boden&modelText=BAG$/);
+    await expect(ownText(page)).toHaveValue("BAG");
+    await expectOptions(page, "Im Modelltext", firstElements);
+  });
+
+  test("empties the field on a reset from the chips above the results", async ({ page }) => {
+    await element(page, "BAG OF").check();
+    await ownText(page).fill("LIST");
+    const chips = page.getByRole("list", { name: "Aktive Filter" });
+
+    await chips.locator("..").getByRole("button", { name: "Alle zurücksetzen" }).click();
+
+    await expect(chips).toHaveCount(0);
+    await expect(ownText(page)).toHaveValue("");
+  });
+
+  test("cuts a longer text at 200 characters", async ({ page }) => {
+    await ownText(page).pressSequentially("x".repeat(201));
+
+    await expect(ownText(page)).toHaveValue("x".repeat(200));
+  });
+});
+
+test("stays on the second result page when the applied text is entered again", async ({ page }) => {
+  const allModels = codeResult(codeFile(searchModels.map((model) => model.name)));
+  await mockApi(page, { code: () => ({ json: allModels }) });
+  await page.goto("/?query=Wasser&modelText=BAG&page=2");
+  await openFilter(page);
+  await expect(modelLinks(page)).toHaveCount(2);
+
+  await ownText(page).press("Enter");
+
+  await expect(ownText(page)).toHaveValue("BAG");
+  await expect(page).toHaveURL(/modelText=BAG&page=2$/);
+  await expect(modelLinks(page)).toHaveCount(2);
 });
 
 test.describe("in a narrow window", () => {
@@ -504,6 +606,36 @@ test.describe("in a narrow window", () => {
     await expect(filterPanel(page)).toHaveCount(0);
     await expect(filterButton(page)).toBeFocused();
     await expect(resultCount(page)).toHaveText("4 Modelle gefunden");
+  });
+
+  test("keeps the drawer open on Escape only while the field holds unapplied text", async ({ page }) => {
+    await mockApi(page, answerFourModels);
+    await page.goto("/?query=Wasser");
+    await openFilter(page);
+    await ownText(page).fill("LIST");
+
+    await ownText(page).press("Escape");
+
+    await expect(ownText(page)).toHaveValue("");
+    await expect(ownText(page)).toBeFocused();
+
+    await ownText(page).press("Escape");
+
+    await expect(filterPanel(page)).toHaveCount(0);
+    await expect(filterButton(page)).toBeFocused();
+  });
+
+  test("empties the field on a reset from the drawer's footer", async ({ page }) => {
+    await mockApi(page, answerFourModels);
+    await page.goto("/?query=Wasser");
+    await openFilter(page);
+    await element(page, "BAG OF").check();
+    await ownText(page).fill("LIST");
+
+    await filterPanel(page).getByRole("button", { name: "Zurücksetzen", exact: true }).click();
+
+    await expect(ownText(page)).toHaveValue("");
+    await expect(page).toHaveURL(/\/\?query=Wasser$/);
   });
 });
 

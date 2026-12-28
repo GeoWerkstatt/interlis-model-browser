@@ -8,23 +8,30 @@ import { isSearchText, MAX_TEXT_LENGTH } from "./modelText";
 const labelLayout = { display: "block", mb: 1 };
 const messageLayout = { color: "error.main", "&:not(:empty)": { mt: 1 } };
 
-/** The state of the field while it shows the applied text `value`. */
-const nothingTyped = (value) => ({ text: null, over: value, isRefused: false });
+/**
+ * The state of the field while it shows the applied text `value`. `refusal` numbers the refused attempts to apply the
+ * typed text, and is 0 without one.
+ */
+const nothingTyped = (value) => ({ text: null, over: value, refusal: 0 });
 
 /**
  * The field for a text of the reader's own. Enter or the arrow button applies the text, which then stays in the field;
  * the other button empties the field and removes the text. `value` is the applied text or null, and onChange gets the
- * new one. A text that the search would refuse is not applied, and a message says why.
+ * new one. A text that the search would refuse is not applied, and a message says why. Escape returns from a text that
+ * is not applied to the applied one, and then does nothing else, such as closing the drawer around the field.
  */
 export function ModelTextField({ value, onChange }) {
   const { t } = useTranslation("common");
   const inputId = useId();
   const messageId = useId();
   const input = useRef(null);
-  // Text not applied yet. It counts only as long as the URL keeps the text it was typed over.
+  // Text not applied yet. It is dropped as soon as the URL holds another text than the one it was typed over.
   const [typed, setTyped] = useState(() => nothingTyped(value));
-  const { text: typedText, isRefused } = typed.over === value ? typed : nothingTyped(value);
-  const text = typedText ?? value ?? "";
+  if (typed.over !== value) {
+    setTyped(nothingTyped(value));
+  }
+  const text = typed.text ?? value ?? "";
+  const isRefused = typed.refusal > 0;
 
   const changeTo = (newValue) => {
     setTyped(nothingTyped(value));
@@ -40,7 +47,7 @@ export function ModelTextField({ value, onChange }) {
     if (newValue === "" || isSearchText(newValue)) {
       changeTo(newValue || null);
     } else {
-      setTyped({ text, over: value, isRefused: true });
+      setTyped({ text, over: value, refusal: typed.refusal + 1 });
     }
   };
 
@@ -48,6 +55,15 @@ export function ModelTextField({ value, onChange }) {
   const clear = () => {
     changeTo(null);
     input.current?.focus();
+  };
+
+  // The focus may be on the button that goes away with the text, so it moves to the field.
+  const revertOnEscape = (event) => {
+    if (event.key === "Escape" && text !== (value ?? "")) {
+      event.stopPropagation();
+      setTyped(nothingTyped(value));
+      input.current?.focus();
+    }
   };
 
   return (
@@ -61,7 +77,8 @@ export function ModelTextField({ value, onChange }) {
         fullWidth
         value={text}
         error={isRefused}
-        onChange={(event) => setTyped({ text: event.target.value, over: value, isRefused: false })}
+        onChange={(event) => setTyped({ text: event.target.value, over: value, refusal: 0 })}
+        onKeyDown={revertOnEscape}
         placeholder={t("own-text-example")}
         autoComplete="off"
         slotProps={{
@@ -91,9 +108,9 @@ export function ModelTextField({ value, onChange }) {
           },
         }}
       />
-      {/* Always there, so screen readers hear the message when it appears. */}
+      {/* Always there, so screen readers hear the message when it appears. The key makes each refusal new to them. */}
       <Typography id={messageId} variant="caption" component="p" aria-live="polite" sx={messageLayout}>
-        {isRefused && t("text-too-short")}
+        {isRefused && <span key={typed.refusal}>{t("text-too-short")}</span>}
       </Typography>
     </Box>
   );

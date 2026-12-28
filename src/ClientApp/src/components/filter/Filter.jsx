@@ -178,7 +178,7 @@ export function Filter({
           onChange={changeParam(ResultFilterParams.SchemaLanguages)}
         />
         <ModelTextFilter
-          key={`modelText ${resetCount}`}
+          key={`modelText ${searchTerm} ${resetCount}`}
           {...groupProps("modelText")}
           selected={filter.languageElements}
           modelText={filter.modelText}
