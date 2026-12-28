@@ -61,6 +61,27 @@ public class CodeSearchTextTest
         Assert.IsFalse(CodeSearchText.TryParseAll(Enumerable.Repeat("BAG", 21).ToArray(), out _));
     }
 
+    [TestMethod]
+    [Timeout(10_000)]
+    public void ParsesTheCostliestInputQuickly()
+    {
+        var inputs = Enumerable.Range(0, CodeSearchText.MaxCount)
+            .Select(text => string.Concat(Enumerable.Range(0x4E00 + (text * 200), 200).Select(code => (char)code)))
+            .ToArray();
+
+        Assert.IsTrue(CodeSearchText.TryParseAll(inputs, out _));
+    }
+
+    [TestMethod]
+    [Timeout(10_000)]
+    public void MatchesRepeatedWordsAcrossWhitespaceInLinearTime()
+    {
+        var pattern = Parse("\"a a a a a a a a a a b\"").Terms.Single().Pattern;
+        var code = string.Concat(Enumerable.Repeat("a" + new string(' ', 999), 1_000));
+
+        Assert.IsFalse(pattern.IsMatch(code));
+    }
+
     private static CodeSearchText Parse(string input)
     {
         Assert.IsTrue(CodeSearchText.TryParseAll(new[] { input }, out var searchTexts));

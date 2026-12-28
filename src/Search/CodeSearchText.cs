@@ -85,14 +85,17 @@ internal sealed partial class CodeSearchText
             .ToList();
     }
 
-    // .NET expects trusted patterns. The input only adds escaped literals here, and its length is limited.
+    // .NET expects trusted patterns. The input only adds escaped literals here, and its length is limited. A pattern
+    // consists of literals, \b and atomic whitespace, so the default engine matches in at most term length times code
+    // length: whitespace is never given back. RegexOptions.NonBacktracking would need seconds and gigabytes to build
+    // the patterns of one request with many different non-ASCII characters.
     private static Regex PatternOf(string term)
     {
         var pattern = PartRegex().Replace(term, part =>
         {
             if (part.Groups["space"].Success)
             {
-                return @"\s+";
+                return @"(?>\s+)";
             }
 
             return part.Groups["word"].Success && InterlisKeywords.Contains(part.Value)
@@ -100,6 +103,6 @@ internal sealed partial class CodeSearchText
                 : $"(?i:{Regex.Escape(part.Value)})";
         });
 
-        return new Regex(pattern, RegexOptions.NonBacktracking | RegexOptions.CultureInvariant);
+        return new Regex(pattern, RegexOptions.CultureInvariant);
     }
 }
