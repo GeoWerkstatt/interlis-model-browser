@@ -27,6 +27,7 @@ export const model = (
     isTranslationResult = false,
     dependsOnModel = [],
     translationOf = null,
+    translationOfVersion = null,
   },
 ) => ({
   id,
@@ -39,6 +40,7 @@ export const model = (
   title: null,
   dependsOnModel,
   translationOf,
+  translationOfVersion,
   tags: [],
   shortDescription: null,
   issuer,

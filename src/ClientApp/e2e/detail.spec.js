@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { findModelDetails, wasserFileContent } from "./fixtures/modelDetails.js";
-import { md5Of, searchResult } from "./fixtures/searchResult.js";
+import { md5Of, model, repositories, repositoryNode, searchResult } from "./fixtures/searchResult.js";
 import { mockApi } from "./support/mockApi.js";
 import { filterOption, modelLinks, openFilter, resultCount } from "./support/ui.js";
 
@@ -24,6 +24,16 @@ const backToSearch = (page) => page.getByRole("link", { name: "Zurück zur Suche
 
 /** Answers the model request for Wasser with the given changes to its details. */
 const wasserWith = (changes) => ({ model: () => ({ json: { ...findModelDetails(md5Of(1), "Wasser"), ...changes } }) });
+
+/** A search result with several models of one name, in INTERLIS 2.3 of the same day unless the changes say otherwise. */
+const modelsNamed = (name, changesOfEach) =>
+  repositoryNode(
+    repositories.interlis,
+    changesOfEach.map((changes, index) => ({
+      ...model(repositories.interlis, { id: 31 + index, name, schemaLanguage: "ili2_3", published: "2020-01-01" }),
+      ...changes,
+    })),
+  );
 
 /** A model file of `count` lines, line n reading "line n". */
 const fileOfLines = (count) => Array.from({ length: count }, (_, index) => `line ${index + 1}`).join("\n");
@@ -397,7 +407,7 @@ test("offers the way to the search when a detail page was opened directly", asyn
   await expect(resultCount(page)).toHaveCount(0);
 });
 
-test("opens a referenced model directly when exactly one model has its name", async ({ page }) => {
+test("opens a referenced model directly", async ({ page }) => {
   await mockApi(page);
   await page.goto(wasserLeitungen);
 
@@ -407,7 +417,7 @@ test("opens a referenced model directly when exactly one model has its name", as
   await expect(page.getByRole("heading", { name: "Wasser", exact: true })).toBeVisible();
 });
 
-test("searches for a referenced model when no single model has its name", async ({ page }) => {
+test("searches for a referenced model when no model has its name", async ({ page }) => {
   // The stub answers every query with the same 12 models, none of which is called "Units".
   const requests = await mockApi(page);
   await page.goto(wasserLeitungen);
@@ -420,7 +430,7 @@ test("searches for a referenced model when no single model has its name", async 
 });
 
 test("names the original of a translation in a row of its own and opens it", async ({ page }) => {
-  // The model has the name of the original, so the chip finds exactly one model and opens it.
+  // The model has the name of the original, so the chip opens it.
   await mockApi(page, {
     model: (md5, name) => ({
       json:
@@ -452,4 +462,58 @@ test("has no row for the original when the model is no translation", async ({ pa
 
   await expect(fact(page, "Referenzierte Modelle")).toHaveText("Units");
   await expect(fact(page, "Übersetzung von")).toHaveCount(0);
+});
+
+// The page shows Wasser, which is written in INTERLIS 2.4.
+for (const { rule, translationOfVersion = null, other, meant } of [
+  {
+    rule: "the version that was translated",
+    translationOfVersion: "2018-10-05",
+    other: { version: "2021-10-20", schemaLanguage: "ili2_4" },
+    meant: { version: "2018-10-05", schemaLanguage: "ili2_3" },
+  },
+  {
+    rule: "the same schema language, when no model has the version that was translated",
+    translationOfVersion: "2017-01-01",
+    other: { version: "2021-10-20", schemaLanguage: "ili2_3" },
+    meant: { version: "2018-10-05", schemaLanguage: "ili2_4" },
+  },
+  {
+    rule: "the newest version, however it is written",
+    other: { version: "2019-04-30" },
+    meant: { version: "5.10.2021" },
+  },
+]) {
+  test(`opens the original among several models of its name by ${rule}`, async ({ page }) => {
+    // The search lists models of the same name and day in the order of the response, here the other one first.
+    await mockApi(page, {
+      ...wasserWith({ dependsOnModel: ["Eau"], translationOf: "Eau", translationOfVersion }),
+      search: () => ({ json: modelsNamed("Eau", [other, meant]) }),
+    });
+    await page.goto(`${wasser}?query=Eau&hit=translation`);
+
+    await fact(page, "Übersetzung von").getByRole("button", { name: "Eau" }).click();
+
+    // The search it was opened from stays the way back.
+    await expect(page).toHaveURL(new RegExp(`/detail/${md5Of(32)}/Eau\\?query=Eau&hit=translation$`));
+  });
+}
+
+test("opens a referenced model in the schema language of the model, although another one is newer", async ({
+  page,
+}) => {
+  await mockApi(page, {
+    ...wasserWith({ dependsOnModel: ["Units"] }),
+    search: () => ({
+      json: modelsNamed("Units", [
+        { version: "2024-01-01", schemaLanguage: "ili2_3" },
+        { version: "2014-07-09", schemaLanguage: "ili2_4" },
+      ]),
+    }),
+  });
+  await page.goto(wasser);
+
+  await fact(page, "Referenzierte Modelle").getByRole("button", { name: "Units" }).click();
+
+  await expect(page).toHaveURL(new RegExp(`/detail/${md5Of(32)}/Units$`));
 });

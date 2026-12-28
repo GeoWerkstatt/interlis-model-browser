@@ -8,6 +8,7 @@ import { useLoadSearchResults, useModel } from "../queries";
 import { FileLink } from "./FileLink";
 import { readFilters } from "./FilterValues";
 import { ModelPreview } from "./ModelPreview";
+import { referencedModelOf } from "./referencedModel";
 import { SchemaLanguages } from "./SchemaLanguages";
 import { SearchParams, startSearch } from "./SearchParams";
 import { formatDate, hostnameOf, noValue } from "./Utils";
@@ -118,7 +119,7 @@ function ModelHeader({ model }) {
  */
 function ModelFacts({ model }) {
   const { t, i18n } = useTranslation("common");
-  const { translationOf } = model;
+  const { translationOf, translationOfVersion, schemaLanguage } = model;
   // The original of a translation has a row of its own.
   const referencedModels = model.dependsOnModel?.filter((name) => name !== translationOf) ?? [];
   const facts = [
@@ -129,9 +130,22 @@ function ModelFacts({ model }) {
     [t("last-updated"), model.publishingDate && formatDate(model.publishingDate, i18n.language)],
     [t("file"), model.file && <FileLink path={model.file} uri={model.uri} />],
     ...(translationOf
-      ? [[t("translation-of"), <ReferencedModels key="translation-of" names={[translationOf]} />]]
+      ? [
+          [
+            t("translation-of"),
+            <ReferencedModels
+              key="translation-of"
+              names={[translationOf]}
+              version={translationOfVersion}
+              schemaLanguage={schemaLanguage}
+            />,
+          ],
+        ]
       : []),
-    [t("referenced-models"), referencedModels.length > 0 && <ReferencedModels names={referencedModels} />],
+    [
+      t("referenced-models"),
+      referencedModels.length > 0 && <ReferencedModels names={referencedModels} schemaLanguage={schemaLanguage} />,
+    ],
     [t("catalogue-files"), model.catalogueFiles?.length > 0 && <CatalogueFiles uris={model.catalogueFiles} />],
   ];
 
@@ -160,10 +174,11 @@ function Repository({ repository }) {
 }
 
 /**
- * The models a model references, as chips. A chip opens the model of that name when the search with the page's filters
- * finds exactly one, and searches for the name otherwise.
+ * The models that a model in the given schema language references, as chips. `version` is the version they are referenced
+ * in, when it is known. A chip opens the model of that name (referencedModel.js) that the search with the fixed
+ * filters of an embedded link finds, and searches for the name when there is none.
  */
-function ReferencedModels({ names }) {
+function ReferencedModels({ names, version, schemaLanguage }) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const loadSearchResults = useLoadSearchResults();
@@ -174,10 +189,11 @@ function ReferencedModels({ names }) {
     if (!results?.repositoryTree) {
       return;
     }
-    const matchingModels = results.models.filter((m) => m.name === modelName);
-    if (matchingModels.length === 1) {
+    const modelsOfName = results.models.filter((m) => m.name === modelName);
+    const referencedModel = referencedModelOf(modelsOfName, { version, schemaLanguage });
+    if (referencedModel) {
       navigate({
-        pathname: "/detail/" + matchingModels[0].mD5 + "/" + matchingModels[0].name,
+        pathname: "/detail/" + referencedModel.mD5 + "/" + referencedModel.name,
         search: `?${searchParams}`,
       });
     } else {
