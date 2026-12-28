@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- The API tells which models are translations. `GET /search` and `GET /model` return `translationOf`, the name of the model that a model translates (`TRANSLATION OF` in its file), or null. In the results of `GET /search`, `isTranslationResult` is true for models found because they translate the searched model; `isDependOnModelResult` stays true for them too. The values are complete once the first crawl after the update has finished.
+
 ### Changed
 
 - The web interface has a new look: the navy of the INTERLIS logo as its main color, a light blue-grey background and the IBM Plex Sans and IBM Plex Mono typefaces. Buttons, checkboxes, input fields, chips, pagination and the result table follow the new design, and text and control outlines meet the WCAG 2.2 AA contrast ratios. Every control shows a navy focus ring when reached with the keyboard.
