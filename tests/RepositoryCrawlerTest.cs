@@ -14,6 +14,15 @@ namespace ModelRepoBrowser;
 [TestClass]
 public class RepositoryCrawlerTest
 {
+    private const string TranslatedFileContent =
+        """
+        INTERLIS 2.3;
+        MODEL Sol_V1 (fr) AT "https://example.ch" VERSION "1" TRANSLATION OF Boden_V1 ["2"] =
+        END Sol_V1.
+        MODEL Codes_V1 (de) AT "https://example.ch" VERSION "1" =
+        END Codes_V1.
+        """;
+
     private FakeLogger<RepositoryCrawler> logger;
     private Mock<IHttpClientFactory> httpClientFactory;
     private RepositoryCrawler repositoryCrawler;
@@ -322,6 +331,64 @@ public class RepositoryCrawlerTest
         result.Single().Value.Models
             .AssertSingleItem(m => m.Name == "TwoModelsInOneFile_Model1", m => Assert.AreEqual(expectedContent, m.FileContent.Content))
             .AssertSingleItem(m => m.Name == "TwoModelsInOneFile_Model2", m => Assert.AreEqual(expectedContent, m.FileContent.Content));
+    }
+
+    [TestMethod]
+    public async Task CrawlerReadsOriginalFromDownloadedFile()
+    {
+        mockHttp.When("https://models.translation.testdata/Sol_V1.ili").Respond("text/plain", TranslatedFileContent);
+        var (translation, other) = await FetchTranslatedFile(Enumerable.Empty<InterlisFile>());
+
+        Assert.AreEqual("Boden_V1", translation.TranslationOf);
+        Assert.AreEqual("2", translation.TranslationOfVersion);
+        Assert.IsNull(other.TranslationOf);
+        Assert.IsNull(other.TranslationOfVersion);
+    }
+
+    [TestMethod]
+    public async Task CrawlerReadsOriginalFromExistingFile()
+    {
+        // No download is mocked, so the original can only come from the content already known.
+        var (translation, other) = await FetchTranslatedFile([new InterlisFile { MD5 = "ABC", Content = TranslatedFileContent }]);
+
+        Assert.AreEqual("Boden_V1", translation.TranslationOf);
+        Assert.AreEqual("2", translation.TranslationOfVersion);
+        Assert.IsNull(other.TranslationOf);
+        Assert.IsNull(other.TranslationOfVersion);
+    }
+
+    [TestMethod]
+    public async Task CrawlerLeavesOriginalEmptyWithoutFile()
+    {
+        var (translation, _) = await FetchTranslatedFile(Enumerable.Empty<InterlisFile>());
+
+        Assert.IsNull(translation.FileContent);
+        Assert.IsNull(translation.TranslationOf);
+        Assert.IsNull(translation.TranslationOfVersion);
+    }
+
+    /// <summary>
+    /// Fetches the file of a repository whose two models share it, the translation Sol_V1 and Codes_V1.
+    /// </summary>
+    private async Task<(Model Translation, Model Other)> FetchTranslatedFile(IEnumerable<InterlisFile> existingFiles)
+    {
+        var repository = new Repository
+        {
+            HostNameId = "https://models.translation.testdata/",
+            Uri = new Uri("https://models.translation.testdata/"),
+            Name = "models.translation.testdata",
+        };
+        Model AddModel(string name)
+        {
+            var model = new Model { Name = name, File = "Sol_V1.ili", MD5 = "abc", ModelRepository = repository };
+            repository.Models.Add(model);
+            return model;
+        }
+
+        var translation = AddModel("Sol_V1");
+        var other = AddModel("Codes_V1");
+        await repositoryCrawler.FetchInterlisFiles(existingFiles, new[] { repository });
+        return (translation, other);
     }
 
     [TestMethod]

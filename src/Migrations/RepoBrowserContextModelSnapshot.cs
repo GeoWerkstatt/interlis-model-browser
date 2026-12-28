@@ -141,6 +141,12 @@ namespace ModelRepoBrowser.Migrations
                     b.Property<string>("Title")
                         .HasColumnType("text");
 
+                    b.Property<string>("TranslationOf")
+                        .HasColumnType("text");
+
+                    b.Property<string>("TranslationOfVersion")
+                        .HasColumnType("text");
+
                     b.Property<string>("Version")
                         .IsRequired()
                         .HasColumnType("text");

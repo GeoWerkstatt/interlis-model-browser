@@ -64,6 +64,8 @@ public static class RepoBrowserContextExtensions
             .RuleFor(m => m.Version, f => f.Date.Past().ToString("yyyy-MM-dd", DateTimeFormatInfo.InvariantInfo))
             .RuleFor(m => m.PublishingDate, f => f.Date.Past())
             .RuleFor(m => m.DependsOnModel, f => f.Random.WordsArray(0, 3).ToList())
+            .RuleFor(m => m.TranslationOf, _ => null)
+            .RuleFor(m => m.TranslationOfVersion, _ => null)
             .RuleFor(m => m.Tags, f => f.Random.WordsArray(0, 5).ToList())
             .RuleFor(m => m.ShortDescription, f => f.Random.Words())
             .RuleFor(m => m.Issuer, f => f.Internet.Email())
@@ -71,6 +73,7 @@ public static class RepoBrowserContextExtensions
             .RuleFor(m => m.FurtherInformation, f => f.Lorem.Sentence())
             .RuleFor(m => m.ModelRepository, f => f.PickRandom(repositories))
             .RuleFor(m => m.IsDependOnModelResult, _ => false)
+            .RuleFor(m => m.IsTranslationResult, _ => false)
             .RuleFor(m => m.Title, f => f.Random.Words(5))
             .RuleFor(m => m.CatalogueFiles, _ => new List<string>())
             .RuleFor(m => m.FileContent, f => f.PickRandom(interlisFiles));
