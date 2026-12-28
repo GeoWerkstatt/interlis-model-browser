@@ -33,6 +33,7 @@ public class TranslationDeclarationsTest
     [DataRow("MODEL Sol_V1 (fr) AT \"https://example.ch/?a=b;c\" VERSION \"1\" TRANSLATION OF Boden_V1 [\"1\"] =", DisplayName = "Equals sign and semicolon in the address")]
     [DataRow("MODEL Sol_V1 (fr) !! was \"Terrain\r\nAT \"https://example.ch\" VERSION \"1\" /* a = b */ TRANSLATION OF Boden_V1 [\"1\"] =", DisplayName = "Comments with a quote and an equals sign")]
     [DataRow("MODEL Sol_V1 (fr) AT \"a \\\" b\" VERSION \"1\" // first = version // TRANSLATION OF Boden_V1 [\"1\"] =", DisplayName = "Escaped quote and explanation")]
+    [DataRow("MODEL Sol_V1 (fr) AT \"a \\\nVERSION TRANSLATION OF Boden_V1 =", DisplayName = "Backslash at the end of an unterminated string")]
     public void FindsOriginalInEverySpelling(string content)
     {
         AssertOriginals(content, ("Sol_V1", "Boden_V1"));
@@ -47,7 +48,9 @@ public class TranslationDeclarationsTest
     [DataRow("MODEL Boden_V1 (de) AT \"https://example.ch\" VERSION \"TRANSLATION OF Sol_V1\" =", DisplayName = "String in the header")]
     [DataRow("MODEL Boden_V1 (de) AT \"https://example.ch\" VERSION \"1\" // TRANSLATION OF Sol_V1 // =", DisplayName = "Explanation in the header")]
     [DataRow("MODEL Boden_V1 (de) AT \"https://example.ch\" VERSION \"1\" =\n  TRANSLATION OF Sol_V1", DisplayName = "Behind the header")]
-    [DataRow("MODEL Boden_V1 (de) AT \"https://example.ch /* !! // \"", DisplayName = "Broken file")]
+    [DataRow("MODEL Boden_V1 (de) /* TRANSLATION OF Sol_V1 =", DisplayName = "Unterminated block comment")]
+    [DataRow("MODEL Boden_V1 (de) AT \"https://example.ch\" VERSION \"TRANSLATION OF Sol_V1 =", DisplayName = "Unterminated string")]
+    [DataRow("MODEL Boden_V1 (de) AT \"https://example.ch\" VERSION \"1\" // TRANSLATION OF Sol_V1 =", DisplayName = "Unterminated explanation")]
     public void FindsNothingWithoutDeclaration(string content)
     {
         AssertOriginals(content);
@@ -68,6 +71,21 @@ public class TranslationDeclarationsTest
             """,
             ("Sol_MN03_V1", "Boden_LV03_V1"),
             ("Sol_MN95_V1", "Boden_LV95_V1"));
+    }
+
+    // A scan whose time grows with the square of the length takes minutes on these.
+    [TestMethod]
+    [Timeout(10_000)]
+    [DataRow("/*\"\"", DisplayName = "Block comment openers between empty strings")]
+    [DataRow("/* !!\n", DisplayName = "Block comment openers before line comments")]
+    [DataRow("\\\"/**/", DisplayName = "Escaped quotes between comments on one line")]
+    [DataRow("MODEL A TRANSLATION OF B ", DisplayName = "Headers without an end")]
+    [DataRow("/**/\"\"////!!\n\"\\\"\n", DisplayName = "Many short comments and strings")]
+    public void ReadsLargeBrokenFileInLinearTime(string unit)
+    {
+        var content = string.Concat(Enumerable.Repeat(unit, 1_000_000 / unit.Length));
+
+        TranslationDeclarations.FindOriginals(content);
     }
 
     private static void AssertOriginals(string content, params (string Model, string Original)[] expected)
