@@ -201,3 +201,22 @@ test("shows the marks in an optional table column that sorts by kind of hit", as
   await header.click();
   await expect(modelLinks(page).last()).toHaveText("Boden_V1");
 });
+
+test("sorts the table by the marks when every model is a direct hit, as without a search term", async ({ page }) => {
+  const models = translationResult.models.map((model) => ({
+    ...model,
+    isDependOnModelResult: false,
+    isTranslationResult: false,
+  }));
+  await mockApi(page, { search: () => ({ json: { ...translationResult, models } }) });
+  await page.goto("/?query=&view=table");
+  await page.getByRole("button", { name: "Spalten" }).click();
+  await page.getByRole("checkbox", { name: "Treffer", exact: true }).check();
+  await page.keyboard.press("Escape");
+  const header = page.getByRole("grid").getByRole("columnheader", { name: "Treffer" });
+
+  await header.click();
+  await expect(modelLinks(page)).toHaveText(["Kataster_V1", "Boden_V1", "Catasto_V1", "CouvertureDuSol_V1"]);
+  await header.click();
+  await expect(modelLinks(page)).toHaveText(["Catasto_V1", "CouvertureDuSol_V1", "Kataster_V1", "Boden_V1"]);
+});

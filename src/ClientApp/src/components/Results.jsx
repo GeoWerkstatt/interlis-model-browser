@@ -209,8 +209,9 @@ export function Results({ models, repositoryTree, failed, announcer }) {
       {
         field: "hitKind",
         headerName: t("filter-chip-hits"),
-        // Sorts from direct hits to referencing models.
-        valueGetter: (value) => hitKindOrder.indexOf(value),
+        // Sorts from direct hits to referencing models, and within a kind the translations last. So models with the same
+        // marks stand together, also without a search term, when every model is a direct hit.
+        valueGetter: (value, model) => 2 * hitKindOrder.indexOf(value) + (model.translationOf ? 1 : 0),
         ...sized(90, 90),
         initVisible: false,
         renderCell: (params) => (
