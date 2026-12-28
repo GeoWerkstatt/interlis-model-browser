@@ -53,6 +53,11 @@ public class RepositoryCrawler : IRepositoryCrawler
                     }
                 }
             }
+
+            foreach (var model in repository.Models.Where(m => m.FileContent != null))
+            {
+                model.TranslationOf = TranslationDeclarations.FindOriginals(model.FileContent.Content).GetValueOrDefault(model.Name);
+            }
         }
     }
 

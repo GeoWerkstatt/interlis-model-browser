@@ -26,6 +26,12 @@ public class Model
 
     public List<string> DependsOnModel { get; set; }
 
+    /// <summary>
+    /// The name of the model that this model translates (<c>TRANSLATION OF</c>), or <c>null</c> if it is no translation
+    /// or its file could not be read.
+    /// </summary>
+    public string? TranslationOf { get; set; }
+
     public List<string> Tags { get; set; }
 
     public string? ShortDescription { get; set; }

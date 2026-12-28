@@ -18,6 +18,7 @@ public interface IRepositoryCrawler
     /// <summary>
     /// Fetches the INTERLIS files from the <paramref name="repositories"/>. Files are identified by their MD5 hash and only downloaded if not already contained in <paramref name="existingFiles"/>.
     /// If a <see cref="Model"/> is missing the <see cref="Model.MD5"/> property, it is set according to the downloaded file.
+    /// Sets <see cref="Model.TranslationOf"/> of every model whose file content is known.
     /// </summary>
     /// <param name="existingFiles">The <see cref="InterlisFile"/>s previously fetched.</param>
     /// <param name="repositories">The repositories to fetch the files for.</param>
