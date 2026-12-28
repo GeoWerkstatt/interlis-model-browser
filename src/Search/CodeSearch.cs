@@ -34,11 +34,14 @@ internal static class CodeSearch
         var matchingFiles = await FindMatchingFilesAsync(context, models, query, cancellationToken).ConfigureAwait(false);
         var modelsByFile = await LoadModelsAsync(models, matchingFiles.Keys.ToArray(), cancellationToken).ConfigureAwait(false);
 
+        // The MD5 of the file comes last, so that the limit cuts the same files off every time.
         var files = matchingFiles
             .Where(file => modelsByFile.Contains(file.Key))
-            .Select(file => new CodeSearchFile(modelsByFile[file.Key].ToList(), file.Value.MatchCount, file.Value.Snippets))
-            .OrderByDescending(file => WeightOf(file.MatchCount, file.Models.Max(model => model.PublishingDate), now))
-            .ThenBy(file => file.Models[0].Name, StringComparer.Ordinal)
+            .Select(file => (Md5: file.Key, Found: new CodeSearchFile(modelsByFile[file.Key].ToList(), file.Value.MatchCount, file.Value.Snippets)))
+            .OrderByDescending(file => WeightOf(file.Found.MatchCount, file.Found.Models.Max(model => model.PublishingDate), now))
+            .ThenBy(file => file.Found.Models[0].Name, StringComparer.Ordinal)
+            .ThenBy(file => file.Md5, StringComparer.Ordinal)
+            .Select(file => file.Found)
             .ToList();
         return new CodeSearchResult(files.Count, query.Limit is { } limit ? files.Take(limit).ToList() : files);
     }

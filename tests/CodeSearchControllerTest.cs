@@ -40,10 +40,24 @@ public class CodeSearchControllerTest
         federal.Models.Add(CreateModel("Zwei_V1", twoModels));
         federal.Models.Add(CreateModel("Alt_V1", CreateFile("obsolete", "Teile : BAG OF Teil;"), file: "obsolete/Alt_V1.ili"));
         federal.Models.Add(CreateModel("OhneDatei_V1", null));
+        federal.Models.Add(CreateModel("Pfad_V1", CreateFile("backslash", @"Pfad : daten\neu;")));
+        federal.Models.Add(CreateModel("Verweis_V1", CreateFile("comment", "a : REFERENCE /* x */ TO Teil;")));
+        federal.Models.Add(CreateModel("Umlaut_V1", CreateFile("umlaut", "a : ÄNDERUNG;")));
+        AddOrderModel(federal, "Uralt_V1", "uralt", new DateTime(2012, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        AddOrderModel(federal, "Ohne_Datum_V1", "undated", null);
+        AddOrderModel(federal, "Doppelt_V1", "twin-z", new DateTime(2022, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        AddOrderModel(federal, "Gleich_B_V1", "equal-b", new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        AddOrderModel(federal, "Gleich_A_V1", "equal-a", new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        AddOrderModel(federal, "Viele_V1", "many", new DateTime(2012, 1, 1, 0, 0, 0, DateTimeKind.Utc), matchCount: 7);
+        AddOrderModel(federal, "Neu_V1", "new", new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
         var cantonal = CreateRepository("https://models.kanton.example.ch/");
         cantonal.Models.Add(CreateModel("Haltestellen_V1", units));
 
         seedContext.Repositories.AddRange(federal, cantonal);
+        await seedContext.SaveChangesAsync(testContext.CancellationToken);
+
+        // Saved after its twin, so the database holds the two in the reverse order of their MD5.
+        AddOrderModel(federal, "Doppelt_V1", "twin-a", new DateTime(2022, 1, 1, 0, 0, 0, DateTimeKind.Utc));
         await seedContext.SaveChangesAsync(testContext.CancellationToken);
     }
 
@@ -68,6 +82,9 @@ public class CodeSearchControllerTest
     [DataRow("[Units", "Haltestellen_V1,Haltestellen_V1", DisplayName = "Sample 5, units, one file in two repositories")]
     [DataRow("\"LIST OF\"", "Eins_V1,Zwei_V1", DisplayName = "File with two models")]
     [DataRow("50%_", "Sammlung_V1", DisplayName = "LIKE wildcards are literal")]
+    [DataRow(@"daten\neu", "Pfad_V1", DisplayName = "Backslash is literal")]
+    [DataRow("\"REFERENCE TO\"", "Verweis_V1", DisplayName = "Comment between the words of a phrase")]
+    [DataRow("änderung", "Umlaut_V1", DisplayName = "Lower-case umlaut finds upper case")]
     public async Task FindsFile(string text, string expectedModels)
     {
         var result = await Search(text);
@@ -85,6 +102,17 @@ public class CodeSearchControllerTest
 
         Assert.AreEqual(0, result.TotalCount);
         Assert.IsEmpty(result.Files);
+    }
+
+    [TestMethod]
+    public async Task OrdersByWeightThenNameThenFile()
+    {
+        var result = await Search("sortierprobe");
+
+        var files = result.Files.Select(file => file.Models.Single().Uri?.Segments[^1]);
+        Assert.AreEqual(
+            "new.ili,many.ili,equal-a.ili,equal-b.ili,twin-a.ili,twin-z.ili,undated.ili,uralt.ili",
+            string.Join(',', files));
     }
 
     [TestMethod]
@@ -146,6 +174,15 @@ public class CodeSearchControllerTest
         Assert.AreEqual(0.5, CodeSearch.WeightOf(1, Now.AddYears(-5), Now), 0.001);
         Assert.AreEqual(1.0 / 3, CodeSearch.WeightOf(1, null, Now), 0.001, "No date counts as ten years.");
         Assert.IsLessThan(CodeSearch.WeightOf(2, Now, Now), CodeSearch.WeightOf(158, Now.AddYears(-20), Now));
+    }
+
+    // A file of its own, named like its MD5, with as many statements to find as matchCount says.
+    private static void AddOrderModel(Repository repository, string name, string md5, DateTime? publishingDate, int matchCount = 1)
+    {
+        var content = string.Concat(Enumerable.Repeat("sortierprobe;\n", matchCount));
+        var model = CreateModel(name, CreateFile(md5, content), file: $"{md5}.ili");
+        model.PublishingDate = publishingDate;
+        repository.Models.Add(model);
     }
 
     private static Repository CreateRepository(string uri)
