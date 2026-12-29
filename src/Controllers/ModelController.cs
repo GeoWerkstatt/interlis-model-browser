@@ -88,7 +88,7 @@ public class ModelController : Controller
         }
 
         var lines = new CodeLines(content);
-        return CodeMatcher.FindMatches(content, searchTexts)
+        return CodeMatcher.FindMatches(content, searchTexts, cancellationToken)
             .Select(match => new CodeLineMatch(lines.LineAt(match.Start), lines.LineAt(match.End - 1), lines.RangesOf(match).ToList()))
             .ToList();
     }

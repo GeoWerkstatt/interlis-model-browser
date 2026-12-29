@@ -96,7 +96,7 @@ public class CodeSnippetsTest
     private static IReadOnlyList<CodeMatch> MatchesOf(string content, string text)
     {
         Assert.IsTrue(CodeSearchText.TryParseAll(new[] { text }, out var searchTexts));
-        return CodeMatcher.FindMatches(content, searchTexts);
+        return CodeMatcher.FindMatches(content, searchTexts, CancellationToken.None);
     }
 
     private static void AssertRanges(CodeSnippet snippet, params CodeLineRange[] expected)

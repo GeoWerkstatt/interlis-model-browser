@@ -70,7 +70,7 @@ internal static class CodeSearch
         var matchingFiles = new Dictionary<string, FileMatches>(StringComparer.Ordinal);
         await foreach (var file in candidates.WithCancellation(cancellationToken).ConfigureAwait(false))
         {
-            var matches = CodeMatcher.FindMatches(file.Content, query.SearchTexts);
+            var matches = CodeMatcher.FindMatches(file.Content, query.SearchTexts, cancellationToken);
             if (matches.Count > 0)
             {
                 var lines = new CodeLines(file.Content);
