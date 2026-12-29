@@ -232,6 +232,7 @@ test.describe("on a phone", () => {
 
     await searchFor(page, "Wasser");
     await moveAnimationsTo(page, 600);
+    expect(await horizontalOverflow(page)).toBe(0);
     let { x, width, windowWidth } = await fieldAndWindow(page);
     expect(x).toBe(16);
     expect(width).toBe(windowWidth - 32);

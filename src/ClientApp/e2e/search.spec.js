@@ -236,7 +236,11 @@ test("suggests model names from three characters on and searches for the chosen 
   const requests = await mockApi(page, { suggest: () => ({ json: ["Wasser", "Wasserbau_V2"] }) });
   await page.goto("/");
 
-  await searchInput(page).pressSequentially("Was");
+  await searchInput(page).pressSequentially("Wa");
+  // Longer than the pause in typing after which the app asks, so a request for two characters would be out by now.
+  await page.waitForTimeout(500);
+  expect(requests.suggest).toEqual([]);
+  await searchInput(page).press("s");
 
   await expect.poll(() => requests.suggest.map((params) => params.get("query"))).toEqual(["Was"]);
   await page.getByRole("option", { name: "Wasserbau_V2" }).click();

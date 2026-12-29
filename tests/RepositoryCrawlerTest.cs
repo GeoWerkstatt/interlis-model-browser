@@ -162,7 +162,7 @@ public class RepositoryCrawlerTest
         Assert.AreEqual(null, catalog.PrecursorVersion);
         Assert.AreEqual(new DateTime(2014, 7, 1, 0, 0, 0, DateTimeKind.Utc), catalog.PublishingDate);
         Assert.AreEqual("mailto:models@geo.admin.ch", catalog.Owner);
-        Assert.AreEqual(string.Empty, catalog.Title);
+        Assert.AreEqual("Katalog BLW bearbeitungsstatus_kataloge_20140701", catalog.Title);
         catalog.File
             .AssertContains("https://models.geo.admin.testdata/BLW/bearbeitungsstatus_kataloge_20140701.xml")
             .AssertCount(1);
@@ -270,9 +270,21 @@ public class RepositoryCrawlerTest
         SetupRepositoryCrawlerInstance(mockHttp.ToHttpClient());
 
         var result = await repositoryCrawler.CrawlModelRepositories(new RepositoryCrawlerOptions { RootRepositoryUri = "https://models.interlis.testdata" });
+        Assert.IsNotNull(result);
+
+        // Models and catalogs that cannot be read are left out; a repository without a readable ilisite.xml is missing.
         result
-            .AssertCount(2)
-            .AssertAllNotNull();
+            .AssertSingleItem("https://models.interlis.testdata/", repository =>
+            {
+                repository.Models.AssertCount(76);
+                repository.Catalogs.AssertCount(0);
+            })
+            .AssertSingleItem("https://models.geo.admin.testdata/", repository =>
+            {
+                repository.Models.AssertCount(0);
+                repository.Catalogs.AssertCount(165);
+            })
+            .AssertCount(2);
     }
 
     [TestMethod]

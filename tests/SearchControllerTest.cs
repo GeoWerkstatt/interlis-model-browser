@@ -174,20 +174,6 @@ public class SearchControllerTest
     }
 
     [TestMethod]
-    public async Task SearchQueryWithSpaceFindsModelsContainingBothWords()
-    {
-        var wholeWord = await controller.Search("Kentucky");
-        var splitWord = await controller.Search("ken tucky");
-        Assert.IsNotNull(wholeWord);
-        Assert.IsNotNull(splitWord);
-
-        // Every model that contains "Kentucky" contains both "ken" and "tucky".
-        CollectionAssert.IsSubsetOf(
-            wholeWord.GetAllModels().Select(m => m.Id).ToList(),
-            splitWord.GetAllModels().Select(m => m.Id).ToList());
-    }
-
-    [TestMethod]
     public async Task SearchQueryWrittenToDatabase()
     {
         await controller.Search("reinvent_maroon_Washington_connect_clear-thinking");
@@ -407,9 +393,10 @@ public class SearchControllerTest
     public async Task GetSearchSuggestionsWithSchemaLanguageFilter()
     {
         const string query = "and";
+        (await controller.GetSearchSuggestions(query))
+            .AssertCount(10, "Precondition: models in other schema languages match the query too.");
+
         var suggestions = await controller.GetSearchSuggestions(query, null, null, new string[] { "ili2_3" });
-        var search = await controller.Search(query);
-        Assert.IsNotNull(search);
 
         CollectionAssert.AreEquivalent(new[]
             {

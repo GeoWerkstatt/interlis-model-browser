@@ -1,5 +1,6 @@
 ﻿using Microsoft.VisualStudio.TestTools.UnitTesting;
 using ModelRepoBrowser.Search;
+using System.Collections;
 
 namespace ModelRepoBrowser;
 
@@ -82,10 +83,9 @@ public class CodeMatcherTest
         Assert.HasCount(expectedCount, Find(content, "BAG OF", "\"BAG OF\""));
     }
 
-    // Keeping the occurrences of every term of every search text takes hundreds of megabytes on this.
     [TestMethod]
     [Timeout(10_000)]
-    public void ReadsManyTermsAtTheSamePlacesWithoutKeepingThemApart()
+    public void MergesManyTermsAtTheSamePlacesInALargeFile()
     {
         var statement = string.Concat(Enumerable.Repeat("bags ", 199)) + "bag;";
         var content = string.Concat(Enumerable.Repeat(statement, 1_000_000 / statement.Length));
@@ -95,6 +95,35 @@ public class CodeMatcherTest
 
         Assert.HasCount(1_000_000 / statement.Length, matches);
         Assert.HasCount(200, matches[0].Ranges);
+    }
+
+    // Each of the 200 terms occurs almost 50000 times. The places of all of them take more than 70 megabytes.
+    [TestMethod]
+    [Timeout(30_000)]
+    public void DoesNotKeepThePlacesOfEveryTermInMemory()
+    {
+        const string letters = "abcdefghijklmnopqrst";
+        const int maxTermsPerText = 10;
+        var statement = string.Concat(Enumerable.Repeat(letters, 50)) + ";";
+        var content = string.Concat(Enumerable.Repeat(statement, 1_000_000 / statement.Length));
+        var texts = Enumerable.Range(0, letters.Length)
+            .SelectMany(start => Enumerable.Range(1, letters.Length - start).Select(length => letters.Substring(start, length)))
+            .Chunk(maxTermsPerText)
+            .Take(CodeSearchText.MaxCount)
+            .Select(terms => string.Join(' ', terms))
+            .ToArray();
+        Assert.IsTrue(CodeSearchText.TryParseAll(texts, out var searchTexts));
+        Assert.AreEqual(200, searchTexts.Sum(text => text.Terms.Count));
+        var bytesBefore = GC.GetTotalMemory(forceFullCollection: true);
+        var bytesInUse = 0L;
+
+        CodeMatcher.FindMatches(
+            content,
+            new ObservedList<CodeSearchText>(searchTexts, () => bytesInUse = GC.GetTotalMemory(forceFullCollection: true) - bytesBefore),
+            CancellationToken.None);
+
+        Assert.IsGreaterThan(0, bytesInUse);
+        Assert.IsLessThan(40_000_000, bytesInUse);
     }
 
     [TestMethod]
@@ -114,5 +143,27 @@ public class CodeMatcherTest
     private static string TextsOf(string content, CodeMatch match)
     {
         return string.Join('|', match.Ranges.Select(range => content[range.Start..range.End]));
+    }
+
+    /// <summary>
+    /// A list that calls back once all its items have been worked through, while the reader still holds what it kept.
+    /// </summary>
+    private sealed class ObservedList<T>(IReadOnlyList<T> items, Action onEnd) : IReadOnlyList<T>
+    {
+        public int Count => items.Count;
+
+        public T this[int index] => items[index];
+
+        public IEnumerator<T> GetEnumerator()
+        {
+            foreach (var item in items)
+            {
+                yield return item;
+            }
+
+            onEnd();
+        }
+
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
     }
 }
