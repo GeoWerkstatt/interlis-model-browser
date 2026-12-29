@@ -102,5 +102,7 @@ export function useScrollUpForFewModels({ page, sidebar, models, isSettled }) {
 
   return (event) => {
     lastControl.current = event.target;
+    // The observer lags behind while the browser draws no frames.
+    height.current = page.current.offsetHeight;
   };
 }
