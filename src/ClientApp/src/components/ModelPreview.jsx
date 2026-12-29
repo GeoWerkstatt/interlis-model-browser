@@ -8,7 +8,6 @@ import { MatchControl } from "./MatchControl";
 import { SearchParams, readMatch, withChanges } from "./SearchParams";
 import { useMatchScroll } from "./useMatchScroll";
 
-// How long the confirmation of a copy stays visible.
 const COPY_MESSAGE_MS = 4000;
 
 const noMatches = [];

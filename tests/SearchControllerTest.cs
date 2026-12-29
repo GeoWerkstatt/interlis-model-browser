@@ -134,7 +134,7 @@ public class SearchControllerTest
         models.Where(m => m.IsDependOnModelResult == false).AssertCount(4);
         models.AssertSingleItem(m => m.Id == 86, m => m.DependsOnModel.AssertContains("Home Loan Account"));
 
-        // The whole input still matches a referenced model containing spaces, ignoring case.
+        // The whole input matches a referenced model containing spaces, ignoring case.
         var expectedIds = models.Select(m => m.Id).ToArray();
         searchResult = await controller.Search("home loan account");
         Assert.IsNotNull(searchResult);

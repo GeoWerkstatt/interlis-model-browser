@@ -13,7 +13,6 @@ const headerLayout = (theme) => ({
   textAlign: "left",
   "&:focus-visible": theme.focusVisible,
 });
-// The number of selected values: white on navy, a pill 20 px high.
 const badgeLayout = {
   minWidth: 20,
   height: 20,

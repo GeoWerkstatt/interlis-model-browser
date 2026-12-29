@@ -85,7 +85,6 @@ export const radius = {
   full: 999,
 };
 
-/** Box shadows as CSS values. */
 export const elevation = {
   tile: "0 1px 2px #0F223829",
   search: `0 1px 2px #0F22380F, 0 12px 32px -4px ${color.elevation.tint}`,

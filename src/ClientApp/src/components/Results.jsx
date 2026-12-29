@@ -48,7 +48,6 @@ import { readPreference, storePreference } from "./storedPreference";
 import { useScrollUpForFewModels } from "./useScrollUpForFewModels";
 import { ColumnsPanelTrigger, DataGrid, Toolbar, useGridRootProps } from "@mui/x-data-grid";
 
-/** The table's toolbar: the button that opens the column chooser. */
 function ColumnsToolbar() {
   const { localeText } = useGridRootProps();
   return (
@@ -128,7 +127,6 @@ const detailLocation = (model, searchParams, match = null) => ({
   search: `?${withChanges(searchParams, { [SearchParams.Match]: match })}`,
 });
 
-/** Links to the detail page of a model; the name is set in the monospace of model names. */
 function DetailLink({ model }) {
   const [searchParams] = useSearchParams();
   return (
@@ -138,7 +136,6 @@ function DetailLink({ model }) {
   );
 }
 
-/** Model names such as tags or referenced models, as chips in a row. */
 function ModelChips({ names }) {
   return (
     <Box sx={chipsLayout}>
@@ -238,8 +235,6 @@ export function Results({ models, modelsQuery, repositoryTree, failed, announcer
   const changeTablePagination = (paginationModel) =>
     paginationModel.pageSize === pageSize ? showPage(paginationModel.page + 1) : showPage(1, paginationModel.pageSize);
 
-  // The visible columns take the Figma widths, except that the name gives 8 px to the schema language and the version:
-  // browsers set their labels a few pixels wider than Figma does.
   const resultTableColumns = useMemo(
     () => [
       {
@@ -274,7 +269,6 @@ export function Results({ models, modelsQuery, repositoryTree, failed, announcer
       {
         field: "schemaLanguage",
         headerName: t("schema-language"),
-        // Sorts by the version of the language.
         valueGetter: (value) => SchemaLanguageVersions[value],
         ...sized(136),
         renderCell: (params) => (

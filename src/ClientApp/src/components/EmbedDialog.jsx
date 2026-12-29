@@ -146,7 +146,6 @@ export function EmbedDialog(props) {
                   <MenuItem value={"ili2_2"}>ili2_2</MenuItem>
                   <MenuItem value={"ili2_3"}>ili2_3</MenuItem>
                   <MenuItem value={"ili2_4"}>ili2_4</MenuItem>
-                  {/* </Select> */}
                 </TextField>
               </FormControl>
             </Stack>

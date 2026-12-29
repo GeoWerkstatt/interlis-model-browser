@@ -231,8 +231,6 @@ test.describe("on a phone", () => {
     await holdAnimations(page);
 
     await searchFor(page, "Wasser");
-    // The results page itself is wider than a phone screen (its header does not wrap), so this way only the field is
-    // checked.
     await moveAnimationsTo(page, 600);
     let { x, width, windowWidth } = await fieldAndWindow(page);
     expect(x).toBe(16);

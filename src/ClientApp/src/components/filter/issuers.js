@@ -144,7 +144,6 @@ export function describeOffice(office, domains) {
   return { label, addresses: addresses.length === 1 && addresses[0] === label ? [] : addresses };
 }
 
-/** The name of a domain in the language of `t`. */
 export const domainLabel = (domain, t) => (domain === NO_ISSUER ? t("no-issuer") : domain);
 
 /** The name of a selected domain or office on its own, away from the list: an office follows its domain. */

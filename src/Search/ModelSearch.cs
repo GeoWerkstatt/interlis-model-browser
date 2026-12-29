@@ -6,29 +6,20 @@ namespace ModelRepoBrowser.Search;
 
 /// <summary>
 /// Decides which models a search input finds. A model is found when every term of the input matches one of its
-/// fields, or when the whole input equals one of its tags or referenced models. All comparisons ignore case and
-/// accents, apart from the umlaut spelling of a term, which ignores case only (see <see cref="SearchTerm.UmlautSpellings"/>).
+/// fields or a catalog that references it, or when the whole input equals one of its tags or referenced models.
+/// The input is compared ignoring case and accents, apart from the umlaut spelling of a term, which ignores case only
+/// (see <see cref="SearchTerm.UmlautSpellings"/>).
 /// </summary>
 public sealed class ModelSearch
 {
     /// <summary>
-    /// The referenced models that a search looks at.
+    /// The referenced models that a search looks at: none, only the original of a translation
+    /// (<see cref="Model.TranslationOf"/>), or all (<see cref="Model.DependsOnModel"/>), which normally include the original.
     /// </summary>
     private enum ReferencedModels
     {
-        /// <summary>
-        /// No referenced models.
-        /// </summary>
         None,
-
-        /// <summary>
-        /// The original of a translation (<see cref="Model.TranslationOf"/>).
-        /// </summary>
         Original,
-
-        /// <summary>
-        /// Every referenced model (<see cref="Model.DependsOnModel"/>), which normally includes the original.
-        /// </summary>
         All,
     }
 
@@ -44,9 +35,6 @@ public sealed class ModelSearch
         this.wholeInputPattern = wholeInputPattern;
     }
 
-    /// <summary>
-    /// Gets a value indicating whether the input has at least one term.
-    /// </summary>
     public bool HasTerms => terms.Count > 0;
 
     /// <summary>
@@ -223,9 +211,6 @@ public sealed class ModelSearch
         return modelsMatchingAllTerms.Select(m => m.Id).Union(modelsMatchingWholeInput.Select(m => m.Id));
     }
 
-    /// <summary>
-    /// A text and the same text after <c>unaccent</c>.
-    /// </summary>
     private sealed record UnaccentedText(string Input, string Unaccented);
 
     /// <summary>

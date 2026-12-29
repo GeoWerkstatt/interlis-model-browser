@@ -34,8 +34,7 @@ public class Model
 
     /// <summary>
     /// The version of the original that was translated, as the file of this model states it. <c>null</c> if it states none
-    /// or <see cref="TranslationOf"/> is <c>null</c>. Several models can have the name of the original, and the version tells
-    /// which one is meant. The repositories may no longer have that version.
+    /// or <see cref="TranslationOf"/> is <c>null</c>. The repositories may no longer have that version.
     /// </summary>
     public string? TranslationOfVersion { get; set; }
 
@@ -62,7 +61,6 @@ public class Model
 
     /// <summary>
     /// Gets or sets a value indicating whether the model was found only because the search contains the full name of the model it translates.
-    /// A search for a part of that name, or for the title of that model, does not find the translation this way.
     /// <see cref="IsDependOnModelResult"/> is <c>true</c> for these models too.
     /// </summary>
     [NotMapped]

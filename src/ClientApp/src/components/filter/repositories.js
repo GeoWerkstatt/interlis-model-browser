@@ -50,7 +50,6 @@ function shortNameOf({ host, path }) {
   return topLevel === "ch" && cantons.includes(secondLevel) ? { name: secondLevel, rank: Rank.Canton } : null;
 }
 
-/** The repositories of the tree by their names. */
 export function repositoriesByName(repositoryTree) {
   const repositories = new Map();
   const visit = (repository) => {

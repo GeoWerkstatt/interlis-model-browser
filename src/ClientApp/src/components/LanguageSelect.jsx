@@ -4,7 +4,6 @@ import { useTranslation } from "react-i18next";
 
 const languages = ["de", "fr", "it"];
 
-/** The UI language pill on the app bar. */
 export function LanguageSelect() {
   const { t, i18n } = useTranslation("common");
 
