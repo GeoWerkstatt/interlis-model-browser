@@ -121,6 +121,21 @@ export const useModel = (md5, name) =>
     queryFn: ({ signal }) => fetchJson(`/model/${md5}/${name}`, signal),
   });
 
+/**
+ * Finds the texts in the file of a model. `matches` are the statements found in the order of the file, none also for a
+ * model without a file, and null without texts, before the answer and after a failure. The detail page waits for the
+ * answer, so a failed request is not repeated: that would hold back the model for another second.
+ */
+export function useModelMatches(md5, name, searchTexts) {
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ["modelMatches", md5, name, searchTexts],
+    queryFn: ({ signal }) => fetchModelMatches(md5, name, searchTexts, signal),
+    enabled: searchTexts.length > 0,
+    retry: false,
+  });
+  return { matches: data ?? null, isLoading, failed: isError && !data };
+}
+
 /** Loads the version of the running application. */
 export const useVersion = () =>
   useQuery({
@@ -162,10 +177,15 @@ async function fetchSearchResults(query, filters, signal) {
   return { query, repositoryTree, models: getAllModels(repositoryTree).sort(byRelevanceTo(query)) };
 }
 
+const toTextParams = (searchTexts) => new URLSearchParams(searchTexts.map((text) => ["text", text]));
+
 async function fetchCodeFiles(searchTexts, signal) {
-  const params = new URLSearchParams(searchTexts.map((text) => ["text", text]));
-  const { files } = await fetchJson("/search/code?" + params, signal);
+  const { files } = await fetchJson("/search/code?" + toTextParams(searchTexts), signal);
   return codeFilesByModel(files);
+}
+
+async function fetchModelMatches(md5, name, searchTexts, signal) {
+  return (await fetchJson(`/model/${md5}/${name}/matches?${toTextParams(searchTexts)}`, signal)) ?? [];
 }
 
 async function fetchSuggestions(term, filters, signal) {

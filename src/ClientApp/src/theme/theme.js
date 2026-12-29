@@ -138,6 +138,14 @@ const codeTokens = {
   "& [data-token=number]": { color: color.code.dark.number },
   "& [data-token=comment]": { color: color.code.dark.comment, fontStyle: "italic" },
 };
+// A term that a search in the model text found. The line below keeps the mark visible without its color.
+const codeMark = {
+  fontWeight: "inherit",
+  backgroundColor: color.code.dark.match,
+  borderBottom: `2px solid ${color.code.dark.string}`,
+};
+// The frame of the current match, an outline, so the code does not move when another match becomes the current one.
+const currentCodeMark = { outline: `2px solid ${color.code.dark.string}` };
 // The code snippet in a result card: lines 20 px high, their numbers in a column 16 px before the code. The column is
 // 32 px wide and grows with the font size and for numbers of more digits, which CodeSnippet counts in
 // --line-number-digits.
@@ -896,12 +904,7 @@ const themeOptions = {
                     "& > [data-ellipsis]": { userSelect: "none" },
                   },
                   ...codeTokens,
-                  // The line below keeps the mark visible without its color.
-                  "& mark": {
-                    fontWeight: "inherit",
-                    backgroundColor: color.code.dark.match,
-                    borderBottom: `2px solid ${color.code.dark.string}`,
-                  },
+                  "& mark": codeMark,
                 },
               },
             },
@@ -1030,6 +1033,8 @@ const themeOptions = {
                   color: color.code.dark.text,
                   "& code": { font: "inherit" },
                   ...codeTokens,
+                  "& mark": codeMark,
+                  "& mark[aria-current=true]": currentCodeMark,
                 },
               },
             },

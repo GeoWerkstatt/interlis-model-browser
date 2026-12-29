@@ -17,6 +17,8 @@ export const SearchParams = {
   Page: "page",
   /** The rows per page of the table view, when changed from the default. */
   PageSize: "pageSize",
+  /** The 1-based number of the match that a detail page shows, while a filter by model text applies. */
+  Match: "match",
 };
 
 export const TABLE_VIEW = "table";
@@ -78,6 +80,12 @@ export const modelSearchTextsOf = (searchParams) =>
 export function readPage(searchParams) {
   const page = Number(searchParams.get(SearchParams.Page));
   return Number.isInteger(page) && page > 0 ? page : 1;
+}
+
+/** The number of the match the URL asks for; anything but a whole number up to `count` means the first one. */
+export function readMatch(searchParams, count) {
+  const match = Number(searchParams.get(SearchParams.Match));
+  return Number.isInteger(match) && match > 0 && match <= count ? match : 1;
 }
 
 /** The rows per page of the table view; a size the table does not offer means the default. */

@@ -5,7 +5,8 @@ import { searchResult } from "../fixtures/searchResult.js";
  * Stubs every backend endpoint the SPA calls, so the specs run against the Vite dev server alone and a
  * forgotten stub never reaches the Vite proxy.
  *
- * A handler gets the request's query parameters (the model handler: md5 and name) and returns the options for
+ * A handler gets the request's query parameters (the model handler: md5 and name; the matches handler: also md5
+ * and name after them) and returns the options for
  * `route.fulfill`, for example `{ json }` or `{ status: 204 }`. It may return a promise to delay the response.
  *
  * Returns the recorded requests per endpoint, so a spec can check what the app sends, for example the filters
@@ -24,9 +25,10 @@ export async function mockApi(page, handlers = {}) {
       const details = findModelDetails(md5, name);
       return details ? { json: details } : { status: 204 };
     },
+    matches: () => ({ json: [] }),
     ...handlers,
   };
-  const requests = { search: [], suggest: [], code: [], model: [] };
+  const requests = { search: [], suggest: [], code: [], model: [], matches: [] };
 
   await page.route(
     (url) => url.pathname === "/version",
@@ -62,6 +64,16 @@ export async function mockApi(page, handlers = {}) {
       const [, , md5, name] = new URL(route.request().url()).pathname.split("/").map(decodeURIComponent);
       requests.model.push({ md5, name });
       await route.fulfill(await respond.model(md5, name));
+    },
+  );
+  // Registered after the route of the models, which it overrides: Playwright asks the newest route first.
+  await page.route(
+    (url) => /^\/model\/[^/]+\/[^/]+\/matches$/.test(url.pathname),
+    async (route) => {
+      const url = new URL(route.request().url());
+      const [, , md5, name] = url.pathname.split("/").map(decodeURIComponent);
+      requests.matches.push({ md5, name, texts: url.searchParams.getAll("text") });
+      await route.fulfill(await respond.matches(url.searchParams, md5, name));
     },
   );
 

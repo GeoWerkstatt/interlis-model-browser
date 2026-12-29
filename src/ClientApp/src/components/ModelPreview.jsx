@@ -2,19 +2,27 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { Card, CardContent, CardHeader, IconButton, Tooltip, Typography } from "@mui/material";
 import ContentCopyRoundedIcon from "@mui/icons-material/ContentCopyRounded";
 import { useTranslation } from "react-i18next";
-import { InterlisCode } from "./InterlisCode";
-import { tokenizeInterlis } from "./interlisSyntax";
+import { useSearchParams } from "react-router";
+import { MarkedCode } from "./MarkedCode";
+import { readMatch } from "./SearchParams";
 
 // How long the confirmation of a copy stays visible.
 const COPY_MESSAGE_MS = 4000;
 
+const noMatches = [];
+
 /**
  * The content of a model file, `content`, with line numbers and its INTERLIS syntax in color, below a header with the
- * file name and a button that copies the whole file. Says so when there is no content.
+ * file name and a button that copies the whole file. Says so when there is no content. `textSearch` holds the matches
+ * of the filter by model text, or that finding them failed, and is null without such a filter. The matches are marked,
+ * and the URL tells which of them is the current one.
  */
-export function ModelPreview({ fileName, content }) {
+export function ModelPreview({ fileName, content, textSearch }) {
   const { t } = useTranslation("common");
   const headingId = useId();
+  const [searchParams] = useSearchParams();
+  const matches = textSearch?.matches ?? noMatches;
+  const currentMatch = readMatch(searchParams, matches.length);
 
   return (
     <Card variant="preview">
@@ -25,7 +33,7 @@ export function ModelPreview({ fileName, content }) {
         action={content && <CopyButton text={content} />}
       />
       {content ? (
-        <Code content={content} labelledBy={headingId} />
+        <Code content={content} matches={matches} currentMatch={currentMatch} labelledBy={headingId} />
       ) : (
         <Typography variant="body2" sx={{ px: 5, py: 4, color: "text.secondary" }}>
           {t("no-model-preview")}
@@ -39,9 +47,8 @@ export function ModelPreview({ fileName, content }) {
  * The code in a scroller that keyboard users reach with Tab and scroll with the arrow keys. The line numbers are left
  * out of what screen readers read and of what a selection copies.
  */
-function Code({ content, labelledBy }) {
+function Code({ content, matches, currentMatch, labelledBy }) {
   const lineNumbers = useMemo(() => lineNumbersOf(content), [content]);
-  const tokens = useMemo(() => tokenizeInterlis(content), [content]);
   return (
     <CardContent role="region" aria-labelledby={labelledBy} tabIndex={0}>
       <div data-code>
@@ -50,7 +57,7 @@ function Code({ content, labelledBy }) {
         </div>
         <pre>
           <code>
-            <InterlisCode tokens={tokens} />
+            <MarkedCode content={content} matches={matches} currentMatch={currentMatch} />
           </code>
         </pre>
       </div>

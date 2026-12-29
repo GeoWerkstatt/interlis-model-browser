@@ -4,17 +4,18 @@ import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import MailOutlineRoundedIcon from "@mui/icons-material/MailOutlineRounded";
 import OpenInNewRoundedIcon from "@mui/icons-material/OpenInNewRounded";
 import { useTranslation } from "react-i18next";
-import { useLoadSearchResults, useModel } from "../queries";
+import { useLoadSearchResults, useModel, useModelMatches } from "../queries";
 import { FileLink } from "./FileLink";
 import { readFilters } from "./FilterValues";
 import { ModelPreview } from "./ModelPreview";
 import { referencedModelOf } from "./referencedModel";
 import { SchemaLanguages } from "./SchemaLanguages";
-import { SearchParams, startSearch } from "./SearchParams";
+import { modelSearchTextsOf, SearchParams, startSearch } from "./SearchParams";
 import { formatDate, hostnameOf, noValue } from "./Utils";
 
 const pageLayout = { display: "flex", flexDirection: "column", gap: 6, pt: 6, pb: 16 };
 const backLinkLayout = { alignSelf: "flex-start" };
+const noMatches = [];
 // The spinner as far below the back link as the results page shows it below the search field.
 const loadingLayout = { mt: 14, display: "flex", justifyContent: "center" };
 // The name with its marks, and the links, which move below the name when both do not fit beside each other.
@@ -32,13 +33,18 @@ const catalogueFilesLayout = { flex: "1 1 auto", minWidth: 0, display: "grid", g
 
 /**
  * The detail page of a model. Its query string is the search it was opened from (the result list puts it there), so
- * its way back is that search, with the filters, view and page it had.
+ * its way back is that search, with the filters, view and page it had. A filter by model text marks its matches in the
+ * preview. The page waits for them, so that it does not scroll once it shows.
  */
 export function Detail() {
   const { t } = useTranslation("common");
   const [searchParams] = useSearchParams();
   const { md5, name } = useParams();
-  const { data: model, isLoading } = useModel(md5, name);
+  const { data: model, isLoading: isModelLoading } = useModel(md5, name);
+  const searchTexts = modelSearchTextsOf(searchParams);
+  const { matches, isLoading: areMatchesLoading, failed } = useModelMatches(md5, name, searchTexts);
+  const content = model?.fileContent?.content;
+  const isLoading = isModelLoading || (!!content && areMatchesLoading);
   const comesFromSearch = searchParams.has(SearchParams.Query);
 
   return (
@@ -66,11 +72,17 @@ export function Detail() {
           </Typography>
         </div>
       )}
-      {model && (
+      {!isLoading && model && (
         <>
           <ModelHeader model={model} />
           <ModelFacts model={model} />
-          <ModelPreview fileName={model.file?.split("/").at(-1)} content={model.fileContent?.content} />
+          <ModelPreview
+            // A preview of its own per model, as each opens at a match of its own.
+            key={`${md5}/${name}`}
+            fileName={model.file?.split("/").at(-1)}
+            content={content}
+            textSearch={searchTexts.length > 0 ? { matches: matches ?? noMatches, failed } : null}
+          />
         </>
       )}
     </Box>
