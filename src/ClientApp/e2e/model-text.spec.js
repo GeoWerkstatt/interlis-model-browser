@@ -843,10 +843,16 @@ test.describe("the code snippet of a card", () => {
   test("shows the first match with its line number, syntax colors and marked terms", async ({ page }) => {
     const card = await showCard(page);
 
-    await expect(snippetLink(card)).toHaveText(`33${constraintSnippet.code}`);
+    await expect(snippetLink(card).locator("code")).toHaveText(`33${constraintSnippet.code}`);
     await expect(snippetLink(card).locator("mark")).toHaveText(["CONSTRAINT", "=>"]);
     await expect(snippetLink(card).locator("[data-token=keyword]")).toHaveText(["MANDATORY", "CONSTRAINT"]);
-    await expect(card.getByRole("link", { name: /Fundstelle/ })).toHaveCount(0);
+    await expect(card.getByRole("link", { name: /weitere Fundstelle/ })).toHaveCount(0);
+  });
+
+  test("says what the link of the snippet leads to before its code", async ({ page }) => {
+    const card = await showCard(page);
+
+    await expect(snippetLink(card)).toHaveAccessibleName(`Erste Fundstelle, Zeile 33: ${constraintSnippet.code}`);
   });
 
   test("marks a phrase across tokens and lines, and numbers each line", async ({ page }) => {
@@ -933,7 +939,7 @@ test.describe("the code snippet of a card", () => {
     await expect(card.getByRole("link", { name: "37 weitere Fundstellen" })).toBeVisible();
     await snippetLink(card).click();
 
-    await expect(page).toHaveURL(/\/detail\/0{31}1\/Wasser\?query=Wasser&languageElement=implication$/);
+    await expect(page).toHaveURL(/\/detail\/0{31}1\/Wasser\?query=Wasser&languageElement=implication&match=1$/);
   });
 
   test("tells a single further match in the singular", async ({ page }) => {

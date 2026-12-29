@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { findModelDetails, wasserFileContent } from "./fixtures/modelDetails.js";
+import { fileOfLines } from "./fixtures/modelMatches.js";
 import { md5Of, model, repositories, repositoryNode, searchResult } from "./fixtures/searchResult.js";
 import { mockApi } from "./support/mockApi.js";
 import { filterOption, modelLinks, openFilter, resultCount } from "./support/ui.js";
@@ -34,9 +35,6 @@ const modelsNamed = (name, changesOfEach) =>
       ...changes,
     })),
   );
-
-/** A model file of `count` lines, line n reading "line n". */
-const fileOfLines = (count) => Array.from({ length: count }, (_, index) => `line ${index + 1}`).join("\n");
 
 test("opens a model from the result list and shows its details, file and catalogue files", async ({ page }) => {
   const requests = await mockApi(page);
