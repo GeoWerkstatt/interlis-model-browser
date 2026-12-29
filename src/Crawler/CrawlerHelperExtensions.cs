@@ -32,8 +32,15 @@ internal static class CrawlerHelperExtensions
             .ToList();
     }
 
+    /// <summary>
+    /// Gets the title without a language, or else the first one. Empty if the dataset has no title.
+    /// </summary>
     internal static string GetTitle(this DatasetMetadata data)
-        => data.title?.MultilingualText?.LocalisedTexts?.FirstOrDefault(lt => string.Empty.Equals(lt.Language, StringComparison.OrdinalIgnoreCase))?.Language ?? string.Empty;
+    {
+        var titles = data.title?.MultilingualText?.LocalisedTexts ?? Array.Empty<LocalisedText>();
+        var title = titles.FirstOrDefault(lt => string.IsNullOrEmpty(lt.Language)) ?? titles.FirstOrDefault();
+        return title?.Text ?? string.Empty;
+    }
 
     internal static List<string> GetFiles(this DatasetMetadata data)
         => data.files?
