@@ -292,6 +292,108 @@ test.describe("the page scrolled past its header", () => {
   }
 });
 
+test.describe("a filter that leaves at most two models", () => {
+  const twoModels = codeResult(codeFile(["Wasser"]), codeFile(["SO_Wald_V1"]));
+  const tick = (page, name) =>
+    page.getByRole("checkbox", { name, exact: true }).evaluate((box) => {
+      box.focus({ preventScroll: true });
+      box.click();
+    });
+  const openScrolled = async (page, code) => {
+    await page.setViewportSize({ width: 1280, height: 700 });
+    await mockApi(page, { code: () => ({ json: code }) });
+    await page.goto("/?query=Wasser");
+    await expect(resultCount(page)).toHaveText("12 Modelle gefunden");
+    await page.evaluate(() => window.scrollTo(0, 300));
+  };
+  const scrollTop = (page) => page.evaluate(() => window.scrollY);
+
+  for (const [name, code] of [
+    ["two models", twoModels],
+    ["no model", codeResult()],
+  ]) {
+    test(`scrolls up to the header with ${name}`, async ({ page }) => {
+      await openScrolled(page, code);
+
+      await tick(page, "BAG OF");
+
+      await expect(resultCount(page)).toHaveText(/^[02] Modelle gefunden$/);
+      await expect(page.getByRole("banner")).toBeInViewport({ ratio: 1 });
+      expect(await scrollTop(page)).toBe(0);
+    });
+  }
+
+  test("leaves the page where it is with more models", async ({ page }) => {
+    await openScrolled(page, fourModels);
+
+    await tick(page, "BAG OF");
+
+    await expect(resultCount(page)).toHaveText("4 Modelle gefunden");
+    // The browser itself makes up for the row of chips that appears above the models.
+    expect(await scrollTop(page)).toBeGreaterThanOrEqual(300);
+  });
+
+  test("keeps the ticked option in view at the lower edge of the sidebar", async ({ page }) => {
+    await openScrolled(page, twoModels);
+    const option = page.getByRole("checkbox", { name: "BAG OF", exact: true });
+    await option.evaluate((box) => {
+      const sidebar = box.closest("aside");
+      sidebar.scrollTop += box.getBoundingClientRect().bottom - sidebar.getBoundingClientRect().bottom + 4;
+    });
+    await expect(option).toBeInViewport({ ratio: 1 });
+
+    await tick(page, "BAG OF");
+
+    await expect(resultCount(page)).toHaveText("2 Modelle gefunden");
+    await expect.poll(() => scrollTop(page)).toBe(0);
+    await expect(option).toBeInViewport({ ratio: 1 });
+  });
+
+  test("stops short of the top rather than losing an option at the end of the sidebar", async ({ page }) => {
+    await openScrolled(page, twoModels);
+    await filterGroup(page, "Referenzierte Modelle").getByRole("button", { name: "Referenzierte Modelle" }).click();
+    await filterPanel(page).evaluate((sidebar) => (sidebar.scrollTop = sidebar.scrollHeight));
+    const option = filterOption(page, "CHAdminCodes_V1");
+    await expect(option).toBeInViewport({ ratio: 1 });
+
+    await option.evaluate((box) => box.click());
+
+    await expect(resultCount(page)).toHaveText("1 Modell gefunden");
+    await expect(option).toBeInViewport({ ratio: 1 });
+    expect(await scrollTop(page)).toBeLessThan(100);
+  });
+
+  test.describe("for readers who like motion", () => {
+    test.use({ reducedMotion: "no-preference" });
+
+    test("scrolls smoothly, without a jump at the start", async ({ page }) => {
+      await openScrolled(page, twoModels);
+      await page.evaluate(() => {
+        window.positions = [];
+        const record = () => {
+          window.positions.push(window.scrollY);
+          requestAnimationFrame(record);
+        };
+        record();
+      });
+
+      await tick(page, "BAG OF");
+
+      await expect(resultCount(page)).toHaveText("2 Modelle gefunden");
+      await expect.poll(() => scrollTop(page)).toBe(0);
+      const recorded = await page.evaluate(() => window.positions);
+      // Before, the browser makes up for the row of chips that appears above the models.
+      const positions = recorded.slice(recorded.lastIndexOf(Math.max(...recorded)));
+      expect(positions).toEqual(positions.toSorted((a, b) => b - a));
+      const steps = new Set(positions);
+      expect(steps.size).toBeGreaterThan(5);
+      expect([...steps][1]).toBeGreaterThan(200);
+      // The page is as short as its content again.
+      await expect.poll(() => page.evaluate(() => document.querySelector("[style*=min-height]"))).toBeNull();
+    });
+  });
+});
+
 test.describe("a new search from the search field", () => {
   test("loads a failed text search again", async ({ page }) => {
     let isDown = true;

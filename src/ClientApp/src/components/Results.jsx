@@ -45,6 +45,7 @@ import {
 } from "./SearchParams";
 import { formatDate, noValue } from "./Utils";
 import { readPreference, storePreference } from "./storedPreference";
+import { useScrollUpForFewModels } from "./useScrollUpForFewModels";
 import { ColumnsPanelTrigger, DataGrid, Toolbar, useGridRootProps } from "@mui/x-data-grid";
 
 /** The table's toolbar: the button that opens the column chooser. */
@@ -168,6 +169,8 @@ export function Results({ models, modelsQuery, repositoryTree, failed, announcer
   const heading = useRef(null);
   const filterButton = useRef(null);
   const filterTitle = useRef(null);
+  const pageBox = useRef(null);
+  const sidebar = useRef(null);
   const { filter, resetFilter } = useResultFilter();
   // Does not wait for the models, so both requests of a shared link run side by side.
   const codeSearch = useCodeSearch(modelSearchTextsOf(searchParams));
@@ -194,6 +197,13 @@ export function Results({ models, modelsQuery, repositoryTree, failed, announcer
     canFilter && !isCodeSearchLoading && !codeSearchFailed && models?.length > 0 && filteredModels.length === 0;
   const showsModels = !isCodeSearchLoading && filteredModels.length > 0;
   const holdsModels = isCodeSearchLoading && filteredModels.length > 0;
+
+  const rememberControl = useScrollUpForFewModels({
+    page: pageBox,
+    sidebar,
+    models: filteredModels,
+    isSettled: !isLoading && !isCodeSearchLoading,
+  });
 
   const showsTable = searchParams.get(SearchParams.View) === TABLE_VIEW;
   const pageSize = showsTable ? readTablePageSize(searchParams) : LIST_PAGE_SIZE;
@@ -400,10 +410,17 @@ export function Results({ models, modelsQuery, repositoryTree, failed, announcer
   const announcement = isLoading ? t("searching") : [title, hint].filter(Boolean).join(". ");
 
   return (
-    <Box sx={{ pb: 16, ...(showsSidebar && pageLayout) }}>
+    <Box ref={pageBox} sx={{ pb: 16, ...(showsSidebar && pageLayout) }}>
       {announcer && createPortal(announcement, announcer)}
       {showsSidebar && (
-        <Card component="aside" variant="filter" aria-labelledby={FILTER_TITLE_ID} sx={sidebarLayout}>
+        <Card
+          ref={sidebar}
+          component="aside"
+          variant="filter"
+          aria-labelledby={FILTER_TITLE_ID}
+          onChangeCapture={rememberControl}
+          sx={sidebarLayout}
+        >
           {filterPanel("sidebar")}
         </Card>
       )}
