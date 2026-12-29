@@ -370,8 +370,13 @@ test.describe("a filter that leaves at most two models", () => {
       await openScrolled(page, twoModels);
       await page.evaluate(() => {
         window.positions = [];
+        window.sidebarTops = [];
+        const sidebar = document.querySelector("aside");
         const record = () => {
           window.positions.push(window.scrollY);
+          window.sidebarTops.push(sidebar.getBoundingClientRect().top);
+          // The end of another scroll, which must not cut this one short.
+          window.dispatchEvent(new Event("scrollend"));
           requestAnimationFrame(record);
         };
         record();
@@ -387,7 +392,9 @@ test.describe("a filter that leaves at most two models", () => {
       expect(positions).toEqual(positions.toSorted((a, b) => b - a));
       const steps = new Set(positions);
       expect(steps.size).toBeGreaterThan(5);
-      expect([...steps][1]).toBeGreaterThan(200);
+      // A page that got shorter too early would push the sidebar up.
+      const sidebarTops = await page.evaluate(() => window.sidebarTops);
+      expect(Math.min(...sidebarTops)).toBe(sidebarTops[0]);
       // The page is as short as its content again.
       await expect.poll(() => page.evaluate(() => document.querySelector("[style*=min-height]"))).toBeNull();
     });

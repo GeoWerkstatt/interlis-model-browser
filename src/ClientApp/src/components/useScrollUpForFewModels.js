@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 
 const FEW_MODELS = 2;
-// Longer than browsers take for a smooth scroll, for those that do not tell when it ends.
-const SCROLL_TIMEOUT_MS = 1000;
+// Longer than browsers take for a smooth scroll, for those that do not tell when it ends and for one that the reader stops.
+const SCROLL_TIMEOUT_MS = 2000;
 // How far from the lower edge of the window the control stays that the reader used last.
 const CONTROL_MARGIN = 24;
 const reducedMotion = "(prefers-reduced-motion: reduce)";
@@ -52,11 +52,17 @@ function scrollUp(page, height, sidebar, control) {
     releaseHeight();
     return undefined;
   }
+  // The end of an earlier scroll can arrive only now.
+  const releaseAtTop = () => {
+    if (window.scrollY <= top + 1) {
+      releaseHeight();
+    }
+  };
   const timeout = setTimeout(releaseHeight, SCROLL_TIMEOUT_MS);
-  window.addEventListener("scrollend", releaseHeight, { once: true });
+  window.addEventListener("scrollend", releaseAtTop);
   return () => {
     clearTimeout(timeout);
-    window.removeEventListener("scrollend", releaseHeight);
+    window.removeEventListener("scrollend", releaseAtTop);
     releaseHeight();
   };
 }
