@@ -33,6 +33,7 @@
   "find-issuer": "Cerca editore",
   "find-referenced-model": "Cerca modello",
   "find-repository": "Cerca archivio",
+  "first-match": "Prima occorrenza, riga {{line}}:",
   "fold-filter": "Nascondi il filtro",
   "from": "Dal",
   "generate-embed-tag-instructions": "Per ottenere i migliori risultati, consigliamo una larghezza minima di 900px e un'altezza minima di 750px.",

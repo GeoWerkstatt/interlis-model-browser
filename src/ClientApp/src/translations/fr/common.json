@@ -33,6 +33,7 @@
   "find-issuer": "Rechercher un émetteur",
   "find-referenced-model": "Rechercher un modèle",
   "find-repository": "Rechercher un dépôt",
+  "first-match": "Première occurrence, ligne {{line}} :",
   "fold-filter": "Masquer le filtre",
   "from": "Du",
   "generate-embed-tag-instructions": "Pour un résultat optimal, nous recommandons une largeur minimale de 900px et une hauteur minimale de 750px.",
