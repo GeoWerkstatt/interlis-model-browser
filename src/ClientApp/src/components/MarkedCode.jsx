@@ -22,15 +22,18 @@ export function MarkedCode({ content, matches, currentMatch }) {
 const Segments = memo(function Segments({ content, matches }) {
   const ranges = matches.flatMap((match, index) => match.ranges.map((range) => ({ ...range, match: index + 1 })));
   return segmentsOf(tokenizeInterlis(content), marksOf(content, ranges)).map(({ mark, tokens }, index) =>
-    mark ? <Mark key={index} match={mark.match} tokens={tokens} /> : <InterlisCode key={index} tokens={tokens} />,
+    mark ? (
+      <Mark key={index} match={mark.match}>
+        <InterlisCode tokens={tokens} />
+      </Mark>
+    ) : (
+      <InterlisCode key={index} tokens={tokens} />
+    ),
   );
 });
 
-function Mark({ match, tokens }) {
+// Gets its tokens as an element from Segments, so React leaves them alone when the mark renders again.
+function Mark({ match, children }) {
   const isCurrent = useContext(CurrentMatchContext) === match;
-  return (
-    <mark aria-current={isCurrent || undefined}>
-      <InterlisCode tokens={tokens} />
-    </mark>
-  );
+  return <mark aria-current={isCurrent || undefined}>{children}</mark>;
 }
