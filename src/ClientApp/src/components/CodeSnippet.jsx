@@ -13,10 +13,17 @@ import { snippetLinesOf } from "./snippetLines";
 export function CodeSnippet({ file: { snippet, matchCount }, detailLocation }) {
   const { t } = useTranslation("common");
   const lines = useMemo(() => snippetLinesOf(snippet), [snippet]);
+  const lineNumberDigits = String(lines.at(-1).number).length;
 
   return (
     <Stack sx={{ alignItems: "flex-start", gap: 2 }}>
-      <Link component={RouterLink} to={detailLocation} underline="none" data-snippet-link>
+      <Link
+        component={RouterLink}
+        to={detailLocation}
+        underline="none"
+        style={{ "--line-number-digits": lineNumberDigits }}
+        data-snippet-link
+      >
         <code>
           {lines.map(({ number, parts }) => (
             <span key={number} data-line>
@@ -37,7 +44,7 @@ export function CodeSnippet({ file: { snippet, matchCount }, detailLocation }) {
           {snippet.isTruncated && (
             <span data-line>
               <span />
-              <span>…</span>
+              <span data-ellipsis>…</span>
             </span>
           )}
         </code>

@@ -697,6 +697,60 @@ test.describe("the code snippet of a card", () => {
     await expect(snippetLink(card).locator("mark")).toHaveCount(0);
   });
 
+  test("marks parts of a token and neighboring terms, and keeps empty lines and indentation", async ({ page }) => {
+    const card = await showCard(page, {
+      snippet: {
+        startLine: 9,
+        code: "  MANDATORY CONSTRAINT K1;\n\n    x =>=> y",
+        isTruncated: false,
+        ranges: [
+          { line: 9, start: 14, length: 5 },
+          { line: 11, start: 6, length: 2 },
+          { line: 11, start: 8, length: 2 },
+        ],
+      },
+    });
+    const lines = snippetLink(card).locator("[data-line]");
+
+    await expect(snippetLink(card).locator("mark")).toHaveText(["NSTRA", "=>", "=>"]);
+    await expect(lines).toHaveCount(3);
+    // toHaveText would normalize the whitespace.
+    expect(await lines.allTextContents()).toEqual(["9  MANDATORY CONSTRAINT K1;", "10", "11    x =>=> y"]);
+  });
+
+  test("shows no empty line before the ellipsis of a snippet cut after a line break", async ({ page }) => {
+    const card = await showCard(page, {
+      snippet: { startLine: 9, code: "MANDATORY CONSTRAINT K1:\n", isTruncated: true, ranges: [] },
+    });
+
+    await expect(snippetLink(card).locator("[data-line]")).toHaveText(["9MANDATORY CONSTRAINT K1:", "…"]);
+  });
+
+  test("leaves line numbers and the ellipsis out of a selection", async ({ page }) => {
+    const card = await showCard(page, { snippet: { ...constraintSnippet, isTruncated: true } });
+
+    const selected = await snippetLink(card).evaluate((element) => {
+      window.getSelection().selectAllChildren(element);
+      return window.getSelection().toString();
+    });
+
+    expect(selected.trim()).toBe(constraintSnippet.code);
+  });
+
+  test("keeps the number column 32 px wide and widens it for line numbers of five digits", async ({ page }) => {
+    const numberOfLine = (card, index) => snippetLink(card).locator("[data-line] > :first-child").nth(index);
+    const snippet = { startLine: 9999, code: "CONSTRAINT\n;", isTruncated: false, ranges: [] };
+    const card = await showCard(page, { snippet: { ...snippet, code: "CONSTRAINT" } });
+    expect((await numberOfLine(card, 0).boundingBox()).width).toBe(32);
+
+    // The second line has the number 10000.
+    await showCard(page, { snippet });
+
+    await expect(numberOfLine(card, 1)).toHaveText("10000");
+    expect(await numberOfLine(card, 1).evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+    expect((await numberOfLine(card, 0).boundingBox()).width).toBeGreaterThan(32);
+  });
+
   test("links to the details, and tells how many more matches there are", async ({ page }) => {
     const card = await showCard(page, { matchCount: 38 });
 

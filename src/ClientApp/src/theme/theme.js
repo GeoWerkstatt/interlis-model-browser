@@ -138,11 +138,13 @@ const codeTokens = {
   "& [data-token=number]": { color: color.code.dark.number },
   "& [data-token=comment]": { color: color.code.dark.comment, fontStyle: "italic" },
 };
-// The code snippet in a result card: lines 20 px high, their numbers in a 32 px column 16 px before the code.
+// The code snippet in a result card: lines 20 px high, their numbers in a column 16 px before the code. The column is
+// 32 px wide and grows with the font size and for numbers of more digits, which CodeSnippet counts in
+// --line-number-digits.
 const codeSnippet = {
   padding: `${px(space[3])} ${px(space[4])} ${px(space[3])} ${px(space[3])}`,
   lineHeight: 20 / type.code.size,
-  columns: "32px minmax(0, 1fr)",
+  columns: "max(32px, calc(var(--line-number-digits) * 1ch)) minmax(0, 1fr)",
   columnGap: space[4],
 };
 // The result table (DataGrid): the height of its pagination and its column chooser, 340 px wide with its border, which
@@ -891,6 +893,7 @@ const themeOptions = {
                     columnGap: codeSnippet.columnGap,
                     "& > :first-of-type": { color: color.code.dark.lineNumber, textAlign: "right", userSelect: "none" },
                     "& > :last-of-type": { whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
+                    "& > [data-ellipsis]": { userSelect: "none" },
                   },
                   ...codeTokens,
                   // The line below keeps the mark visible without its color.

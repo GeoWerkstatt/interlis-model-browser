@@ -13,13 +13,15 @@ function tokensBetween(tokens, start, end) {
 /**
  * The lines of a snippet as `GET /search/code` returns it, each with its number in the file and its parts in order: the
  * tokens (interlisSyntax.js) of a marked term or of the text between two of them. The ranges of a line are sorted and
- * do not overlap.
+ * do not overlap. A shortened snippet ends without the empty line that a cut after a line break leaves.
  */
-export function snippetLinesOf({ startLine, code, ranges }) {
-  // The whole snippet at once, as a comment or a string can span lines.
-  const tokens = tokenizeInterlis(code);
+export function snippetLinesOf({ startLine, code, isTruncated, ranges }) {
+  const shownCode = isTruncated ? code.replace(/\n[^\S\n]*$/, "") : code;
+  // The whole snippet at once, as a comment or a string can span lines. One opened before the first shown line is not
+  // recognized, as the backend does not tell.
+  const tokens = tokenizeInterlis(shownCode);
   let lineStart = 0;
-  return code.split("\n").map((line, index) => {
+  return shownCode.split("\n").map((line, index) => {
     const number = startLine + index;
     const start = lineStart;
     lineStart += line.length + 1;
