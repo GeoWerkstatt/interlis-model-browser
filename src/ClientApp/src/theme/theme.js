@@ -24,6 +24,7 @@ import { color, elevation, fontFamily, motion, radius, space, type } from "./tok
  *   the panel it opens as open.
  * - <Card variant="result"> is a result card: CardHeader, CardContent as a <dl> of facts and CardActions in a footer.
  *   The link in it marked data-card-link opens the whole card. <Card variant="filter"> is the filter sidebar.
+ *   A code snippet, a link marked data-snippet-link with its lines in spans marked data-line, shows as a dark block.
  * - On the detail page, <Card variant="facts" component="dl"> lists a model's facts in rows, and <Card variant="preview">
  *   shows its file below a CardHeader, in a CardContent that scrolls.
  * - DataGrid is the result table, with a text button in its Toolbar that opens the column chooser, the grid's own
@@ -128,6 +129,23 @@ const modelPreview = {
   codePaddingBlock: space[4],
   lineNumbersWidth: 52,
   lineNumbersGap: space[5],
+};
+// The syntax colors of INTERLIS code on the dark code background.
+const codeTokens = {
+  "& [data-token=keyword]": { color: color.code.dark.keyword, fontWeight: 600 },
+  "& [data-token=type]": { color: color.code.dark.type },
+  "& [data-token=string]": { color: color.code.dark.string },
+  "& [data-token=number]": { color: color.code.dark.number },
+  "& [data-token=comment]": { color: color.code.dark.comment, fontStyle: "italic" },
+};
+// The code snippet in a result card: lines 20 px high, their numbers in a column 16 px before the code. The column is
+// 32 px wide and grows with the font size and for numbers of more digits, which CodeSnippet counts in
+// --line-number-digits.
+const codeSnippet = {
+  padding: `${px(space[3])} ${px(space[4])} ${px(space[3])} ${px(space[3])}`,
+  lineHeight: 20 / type.code.size,
+  columns: "max(32px, calc(var(--line-number-digits) * 1ch)) minmax(0, 1fr)",
+  columnGap: space[4],
 };
 // The result table (DataGrid): the height of its pagination and its column chooser, 340 px wide with its border, which
 // opens 6 px below its button. Its list is tall enough for all 13 columns and the grid's 4 px scroll shadows above and
@@ -858,6 +876,33 @@ const themeOptions = {
                   "&:focus-visible": { outline: "none" },
                 },
                 "& a:not([data-card-link]), & button": { position: "relative", zIndex: 1 },
+                // The first match of a search in the model text, dark as the model preview. Long lines wrap.
+                "& [data-snippet-link]": {
+                  ...text.code,
+                  lineHeight: codeSnippet.lineHeight,
+                  width: "100%",
+                  boxSizing: "border-box",
+                  padding: codeSnippet.padding,
+                  color: color.code.dark.text,
+                  backgroundColor: color.code.dark.background,
+                  "&, &:focus-visible": { borderRadius: radius.md },
+                  "& code": { font: "inherit" },
+                  "& [data-line]": {
+                    display: "grid",
+                    gridTemplateColumns: codeSnippet.columns,
+                    columnGap: codeSnippet.columnGap,
+                    "& > :first-of-type": { color: color.code.dark.lineNumber, textAlign: "right", userSelect: "none" },
+                    "& > :last-of-type": { whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
+                    "& > [data-ellipsis]": { userSelect: "none" },
+                  },
+                  ...codeTokens,
+                  // The line below keeps the mark visible without its color.
+                  "& mark": {
+                    fontWeight: "inherit",
+                    backgroundColor: color.code.dark.match,
+                    borderBottom: `2px solid ${color.code.dark.string}`,
+                  },
+                },
               },
             },
             // The filter beside the results: its title row and its groups, which open and close.
@@ -984,11 +1029,7 @@ const themeOptions = {
                   paddingRight: modelPreview.lineNumbersGap,
                   color: color.code.dark.text,
                   "& code": { font: "inherit" },
-                  "& [data-token=keyword]": { color: color.code.dark.keyword, fontWeight: 600 },
-                  "& [data-token=type]": { color: color.code.dark.type },
-                  "& [data-token=string]": { color: color.code.dark.string },
-                  "& [data-token=number]": { color: color.code.dark.number },
-                  "& [data-token=comment]": { color: color.code.dark.comment, fontStyle: "italic" },
+                  ...codeTokens,
                 },
               },
             },

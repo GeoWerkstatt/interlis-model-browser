@@ -7,8 +7,8 @@
  * - text.subtle is the lightest color allowed for text.
  * - border.strong is the outline of controls (inputs, checkboxes, segmented control), at least 3:1 on white and canvas.
  * - border.default is too light for controls: use it for decorative dividers and card borders only.
- * - code.dark holds the colors of the model preview's dark code area: each text color reaches at least 5.6:1 on
- *   code.dark.background, the line numbers being the lowest.
+ * - code.dark holds the colors of dark code, in the model preview and in code snippets: each text color reaches at least
+ *   5.6:1 on code.dark.background, the line numbers being the lowest, and at least 4.5:1 on code.dark.match.
  */
 
 export const color = {
@@ -58,6 +58,8 @@ export const color = {
       string: "#E8B36A",
       number: "#E08BC4",
       comment: "#9AA8B8",
+      // Behind a term that a search found, with a line in the color of strings below it.
+      match: "#4A3B0A",
     },
   },
 };

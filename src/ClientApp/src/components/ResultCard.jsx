@@ -2,6 +2,7 @@ import { Link as RouterLink } from "react-router";
 import { Card, CardActions, CardContent, CardHeader, Chip, Link, Stack, Typography } from "@mui/material";
 import OpenInNewRoundedIcon from "@mui/icons-material/OpenInNewRounded";
 import { useTranslation } from "react-i18next";
+import { CodeSnippet } from "./CodeSnippet";
 import { FileLink } from "./FileLink";
 import { ModelMarks } from "./ModelMarks";
 import { SchemaLanguages } from "./SchemaLanguages";
@@ -14,8 +15,8 @@ const furtherInformationLayout = { display: "inline-flex", alignItems: "center",
 
 /**
  * A model in the result list, an item of an <ol>. The model name links to the detail page at `detailLocation`, and the
- * whole card opens it like a click on the name, also with Ctrl or the middle button. The model file and the further
- * information are links of their own.
+ * whole card opens it like a click on the name, also with Ctrl or the middle button. While the filter by model text is
+ * active, the card shows the first match. The model file, the further information and the match are links of their own.
  */
 export function ResultCard({ model, detailLocation }) {
   const { t, i18n } = useTranslation("common");
@@ -61,6 +62,7 @@ export function ResultCard({ model, detailLocation }) {
           </div>
         ))}
       </CardContent>
+      {model.codeFile && <CodeSnippet file={model.codeFile} detailLocation={detailLocation} />}
       <CardActions>
         <FileLink path={model.file} uri={model.uri} />
         {model.furtherInformation && (

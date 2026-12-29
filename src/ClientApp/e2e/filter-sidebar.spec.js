@@ -26,7 +26,7 @@ test.describe("on a wide window", () => {
     const headingBox = await resultCount(page).boundingBox();
     expect(sidebarBox.x + sidebarBox.width).toBeLessThanOrEqual(headingBox.x);
 
-    for (const group of ["Modellablagen", "Herausgeber", "Schemasprache", "Zuletzt aktualisiert"]) {
+    for (const group of ["Modellablagen", "Herausgeber", "Schemasprache", "Im Modelltext", "Zuletzt aktualisiert"]) {
       await expect(groupHeader(page, group)).toHaveAttribute("aria-expanded", "true");
     }
     await expect(groupHeader(page, "Referenzierte Modelle")).toHaveAttribute("aria-expanded", "false");
@@ -141,17 +141,18 @@ test.describe("on a narrow window", () => {
     await expect(resultCount(page)).toHaveText("12 Modelle gefunden");
   });
 
-  test("opens the filter as a drawer and closes it with the button that names the result", async ({ page }) => {
+  test("opens the filter as a drawer and closes it with its button", async ({ page }) => {
     await expect(sidebar(page)).toHaveCount(0);
 
     await filterButton(page).click();
 
     await expect(drawer(page)).toBeVisible();
     expect(await drawer(page).evaluate((element) => element.contains(document.activeElement))).toBe(true);
-    // The page behind the modal drawer is hidden from screen readers, so its button tells the new number of models.
+    // The page behind the modal drawer is hidden from screen readers, so the drawer announces the new number of models.
     await filterOption(drawer(page), "INTERLIS 2.4").check();
 
-    await drawer(page).getByRole("button", { name: "7 Modelle anzeigen" }).click();
+    await expect(drawer(page).getByRole("status")).toHaveText("7 Modelle gefunden");
+    await drawer(page).getByRole("button", { name: "Resultate anzeigen", exact: true }).click();
 
     await expect(drawer(page)).toHaveCount(0);
     await expect(filterButton(page)).toBeFocused();
@@ -179,7 +180,7 @@ test.describe("on a narrow window", () => {
     await filterOption(drawer(page), "INTERLIS 2.4").check();
     await reset.click();
 
-    await expect(drawer(page).getByRole("button", { name: "12 Modelle anzeigen" })).toBeVisible();
+    await expect(drawer(page).getByRole("status")).toHaveText("12 Modelle gefunden");
     await expect(page).toHaveURL(/\/\?query=Wasser$/);
     await expect(drawer(page).getByRole("heading", { name: "Filter" })).toBeFocused();
   });

@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { schemaLanguageLabel } from "../SchemaLanguages";
 import { formatDate } from "../Utils";
 import { issuerLabel, issuersByDomain } from "./issuers";
+import { languageElementLabel } from "./modelText";
 import { describeRepository, repositoriesByName } from "./repositories";
 import { noUpdatedFilter, ResultFilterParams, UpdatedChoices } from "./ResultFilter";
 import { useResultFilter } from "./useResultFilter";
@@ -58,6 +59,19 @@ function chipsOf(filter, repositoryTree, issuerDomains, t, language) {
       filter.schemaLanguages,
       schemaLanguageLabel,
     ),
+    ...valueChips(t("model-text"), ResultFilterParams.LanguageElements, filter.languageElements, (key) =>
+      languageElementLabel(key, t),
+    ),
+    ...(filter.modelText === null
+      ? []
+      : [
+          {
+            key: "modelText",
+            group: t("model-text"),
+            value: filter.modelText,
+            changes: { [ResultFilterParams.ModelText]: null },
+          },
+        ]),
     ...(filter.updated === UpdatedChoices.Any
       ? []
       : [

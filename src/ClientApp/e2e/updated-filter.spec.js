@@ -442,6 +442,7 @@ test("works in the drawer of a narrow window, calendar included", async ({ page 
   await page.getByRole("gridcell", { name: "1", exact: true }).click();
 
   await expect(page).toHaveURL(/updatedFrom=2026-02-01$/);
-  await filterPanel(page).getByRole("button", { name: "0 Modelle anzeigen" }).click();
+  await expect(filterPanel(page).getByRole("status")).toHaveText(/^0 Modelle gefunden/);
+  await filterPanel(page).getByRole("button", { name: "Resultate anzeigen" }).click();
   await expect(filterButton(page)).toHaveAccessibleName("Filter (1)");
 });

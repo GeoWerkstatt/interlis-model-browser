@@ -2,10 +2,12 @@ import dayjs from "dayjs";
 import { hitKindOrder } from "../hitKinds";
 import { increase } from "./counts";
 import { issuerSelectionOf } from "./issuers";
+import { isLanguageElement, readModelText } from "./modelText";
 
 /**
- * The URL parameters of the filter beside the results. They filter the loaded result in the browser, while the fixed
- * filters of an embedded link (FilterValues.js) go to the backend; the names differ, so one link can hold both.
+ * The URL parameters of the filter beside the results. They filter the loaded result in the browser, except the two on
+ * the model text, whose texts the backend searches the files for (useCodeSearch). The fixed filters of an embedded link
+ * (FilterValues.js) go to the backend too; the names differ, so one link can hold both.
  *
  * The option groups hold the values a reader selected: nothing selected lets every model through, and a value that a
  * later crawl adds shows up unselected. The `excluded…` parameters of older links are not read, so such a link shows
@@ -28,6 +30,10 @@ export const ResultFilterParams = {
   UpdatedTo: "updatedTo",
   /** Kinds of hits whose models stay (hitKinds.js). */
   Hits: "hit",
+  /** Keys of language elements (modelText.js); models whose file contains one of them, or the own text, stay. */
+  LanguageElements: "languageElement",
+  /** A text of the reader's own to search the model files for. */
+  ModelText: "modelText",
 };
 
 /** What the filter offers for the date of the last update. The URL holds the two periods by these values. */
@@ -81,6 +87,8 @@ export const readResultFilter = (searchParams) => ({
   referencedModels: readValues(searchParams, ResultFilterParams.ReferencedModels),
   ...readUpdated(searchParams),
   hits: readValues(searchParams, ResultFilterParams.Hits).filter((kind) => hitKindOrder.includes(kind)),
+  languageElements: readValues(searchParams, ResultFilterParams.LanguageElements).filter(isLanguageElement),
+  modelText: readModelText(searchParams.get(ResultFilterParams.ModelText)),
 });
 
 /**
@@ -113,6 +121,7 @@ export const selectionCountsOf = (filter) => ({
   schemaLanguages: filter.schemaLanguages.length,
   updated: filter.updated === UpdatedChoices.Any ? 0 : 1,
   referencedModels: filter.referencedModels.length,
+  modelText: filter.languageElements.length + (filter.modelText === null ? 0 : 1),
 });
 
 /** The number of filters that narrow the result, one per selected value: as many as the chips above the results. */
@@ -155,6 +164,8 @@ const groupTests = {
   updated: (model, { updated, updatedRanges }) =>
     updated === UpdatedChoices.Any || isUpdatedWithin(model, updatedRanges[updated]),
   hits: (model, filter) => isAnySelected(filter.hits, countedValuesOf.hits(model)),
+  // The backend searches the files, so the model tells the outcome (codeFiles.js). Until there is one, none fails.
+  modelText: (model) => model.codeFile !== null,
 };
 
 const failedGroupsOf = (model, filter) => Object.keys(groupTests).filter((group) => !groupTests[group](model, filter));

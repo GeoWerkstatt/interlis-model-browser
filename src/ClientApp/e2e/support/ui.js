@@ -27,8 +27,12 @@ export const resultCount = (page) => page.getByRole("heading", { name: /gefunden
 /** The status region through which the page tells screen readers about the results, for example "12 Modelle gefunden". */
 export const announcement = (page) => page.getByRole("status");
 
-/** The links to the detail pages of the listed models, in the order the list shows them. */
-export const modelLinks = (page) => page.getByRole("link").and(page.locator('[href*="/detail/"]'));
+/**
+ * The links to the detail pages by the names of the listed models, in the order the list shows them. The links of the
+ * code snippets are left out.
+ */
+export const modelLinks = (page) =>
+  page.getByRole("link").and(page.locator('[href*="/detail/"]:not([data-snippet-link], [data-snippet-link] ~ a)'));
 
 /** The cards of the result list: items headed by their model name. */
 export const resultCards = (page) =>

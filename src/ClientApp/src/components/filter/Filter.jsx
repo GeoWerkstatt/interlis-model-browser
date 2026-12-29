@@ -6,8 +6,10 @@ import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 import { SearchParams } from "../SearchParams";
 import { readPreference, storePreference } from "../storedPreference";
+import { visuallyHidden } from "../visuallyHidden";
 import { HitKindFilter } from "./HitKindFilter";
 import { IssuerFilter } from "./IssuerFilter";
+import { ModelTextFilter } from "./ModelTextFilter";
 import { ReferencedModelFilter } from "./ReferencedModelFilter";
 import { RepositoryFilter } from "./RepositoryFilter";
 import {
@@ -69,12 +71,13 @@ const drawerFooterLayout = {
  * The filter: its title, its groups and the controls around them, as `variant` "sidebar" beside the results or
  * "drawer" on narrow windows, where a footer resets the filter and closes the drawer. It shows the filter of the URL
  * (ResultFilter.js) and writes every change there at once. Nothing selected in a group lets all models through; the
- * options of a group count the models that the other groups let through.
+ * options of a group count the models that the other groups let through, except those on the model text.
  *
  * `titleId` names the sidebar or the drawer around it; `titleRef` lets the results move the focus to the title.
- * `models` is the unfiltered result, `resultCount` the number of models the filter lets through. `onFold` folds the
- * sidebar away, `onClose` closes the drawer. `onReset` resets the filter; `resetCount` changes with every reset, also
- * with one from outside, and drops what the filter keeps out of the URL.
+ * `models` is the unfiltered result. `announcement` is what screen readers hear about the results: the drawer hides the
+ * page behind it from them, so it says it itself. `onFold` folds the sidebar away, `onClose` closes the drawer.
+ * `onReset` resets the filter; `resetCount` changes with every reset, also with one from outside, and drops what the
+ * filter keeps out of the URL.
  */
 export function Filter({
   variant,
@@ -82,7 +85,7 @@ export function Filter({
   titleRef,
   models,
   repositoryTree,
-  resultCount,
+  announcement,
   resetCount,
   onReset,
   onFold,
@@ -90,7 +93,8 @@ export function Filter({
 }) {
   const { t } = useTranslation("common");
   const { filter, changeFilter } = useResultFilter();
-  // A new search starts the lists over: short, and without a text in their search fields.
+  // A new search starts the lists over: short, and without a text in their search fields. It also drops an own text for
+  // the model files that is not applied.
   const [searchParams] = useSearchParams();
   const searchTerm = searchParams.get(SearchParams.Query);
   const isFiltered = activeFilterCountOf(filter) > 0;
@@ -100,6 +104,7 @@ export function Filter({
   const counts = useMemo(() => countOptions(models, countedFilter), [models, countedFilter]);
   const [collapsedGroups, setCollapsedGroups] = useState(() => initiallyCollapsedGroups(filter));
   const groups = useRef(null);
+  const ownTextField = useRef(null);
   const keepFocus = useKeptFocus(groups);
   const inDrawer = variant === "drawer";
 
@@ -107,6 +112,14 @@ export function Filter({
   const reset = () => {
     titleRef.current?.focus();
     onReset();
+  };
+
+  // The button promises the results of what the drawer shows, so it also applies an own text that is typed only. It stays
+  // open for a text that the search would refuse, and the field says why. A closed group has no field.
+  const showResults = () => {
+    if (ownTextField.current?.apply() ?? true) {
+      onClose();
+    }
   };
 
   // Only the group the reader toggles is stored, so a group a link opened keeps its own stored state.
@@ -176,6 +189,16 @@ export function Filter({
           counts={counts.schemaLanguages}
           onChange={changeParam(ResultFilterParams.SchemaLanguages)}
         />
+        <ModelTextFilter
+          key={`modelText ${searchTerm} ${resetCount}`}
+          {...groupProps("modelText")}
+          selected={filter.languageElements}
+          modelText={filter.modelText}
+          selectedCount={selectionCountsOf(filter).modelText}
+          onElementsChange={changeParam(ResultFilterParams.LanguageElements)}
+          onTextChange={changeParam(ResultFilterParams.ModelText)}
+          textFieldRef={ownTextField}
+        />
         <UpdatedFilter
           {...groupProps("updated")}
           key={resetCount}
@@ -195,11 +218,14 @@ export function Filter({
       </Box>
       {inDrawer && (
         <Box sx={drawerFooterLayout}>
+          <Box role="status" sx={visuallyHidden}>
+            {announcement}
+          </Box>
           <Button variant="outlined" disabled={!isFiltered} onClick={reset}>
             {t("reset")}
           </Button>
-          <Button variant="contained" onClick={onClose} sx={{ flex: 1 }}>
-            {t("show-models", { count: resultCount })}
+          <Button variant="contained" onClick={showResults} sx={{ flex: 1 }}>
+            {t("show-results")}
           </Button>
         </Box>
       )}

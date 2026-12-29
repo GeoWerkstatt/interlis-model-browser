@@ -1,5 +1,6 @@
 import { FilterValues } from "./FilterValues";
-import { ResultFilterParams } from "./filter/ResultFilter";
+import { searchTextsOf } from "./filter/modelText";
+import { readResultFilter, ResultFilterParams } from "./filter/ResultFilter";
 
 /**
  * The URL parameters of the search page besides the filters. The URL is the only place that holds the search, so a
@@ -65,6 +66,13 @@ export function withChanges(searchParams, changes) {
   });
   return next;
 }
+
+/**
+ * The texts that the search parameters search the model files for. A link that hides the filter searches none, as
+ * nothing could show or remove them.
+ */
+export const modelSearchTextsOf = (searchParams) =>
+  searchParams.get(SearchParams.HideFilter) === "true" ? [] : searchTextsOf(readResultFilter(searchParams));
 
 /** The page the URL asks for; anything but a positive whole number means the first page. */
 export function readPage(searchParams) {

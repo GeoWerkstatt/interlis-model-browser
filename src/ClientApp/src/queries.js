@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { QueryClient, keepPreviousData, queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FilterValues } from "./components/FilterValues";
-import { hitKindOrder } from "./components/hitKinds";
+import { codeFilesByModel } from "./components/codeFiles";
+import { byRelevanceTo } from "./components/relevance";
 import { getAllModels, sortRepositoryTree } from "./components/Utils";
 
 const ONE_HOUR_MS = 60 * 60 * 1000;
@@ -41,8 +42,8 @@ export const createQueryClient = () =>
  * Loads a search: the repository tree and its models in the order the result list shows them. `filters` maps the
  * FilterValues keys to arrays of values; missing keys mean no filter. While another search loads, the data of the
  * previous one stays. A search made before comes from the cache, without a request during the first hour.
- * The data has `repositoryTree` null and no models when nothing matches, and is null itself when `query` is null,
- * which means no search.
+ * The data names the `query` it was loaded for, has `repositoryTree` null and no models when nothing matches, and is
+ * null itself when `query` is null, which means no search.
  */
 export function useSearchResults(query, filters) {
   const isSearching = query !== null;
@@ -84,6 +85,35 @@ export function useSuggestions(term, filters) {
   return (isLongEnough && data) || noSuggestions;
 }
 
+/**
+ * Searches the text of the model files for any of the texts. `filesByModel` holds the files found (codeFiles.js), those
+ * of the previous texts while others load, and is null without texts, before the first answer and after a failure.
+ */
+export function useCodeSearch(searchTexts) {
+  const isSearching = searchTexts.length > 0;
+  const { data, isPending, isPlaceholderData, isError } = useQuery({
+    ...codeSearchQuery(searchTexts),
+    enabled: isSearching,
+    initialData: isSearching ? undefined : null,
+    // As in useSearchResults: without texts the data is null, so files found before a pause do not come back.
+    placeholderData: (previousData) => previousData ?? undefined,
+  });
+  return {
+    filesByModel: data ?? null,
+    isLoading: isPending || isPlaceholderData,
+    failed: isError && !data,
+  };
+}
+
+/**
+ * Returns a function that loads a search in the model texts outside of rendering, as useLoadSearchResults does for the
+ * models.
+ */
+export function useLoadCodeSearch() {
+  const queryClient = useQueryClient();
+  return (searchTexts) => queryClient.fetchQuery(codeSearchQuery(searchTexts));
+}
+
 /** Loads one model with its file content and catalogue files. The data is null when the backend does not know it. */
 export const useModel = (md5, name) =>
   useQuery({
@@ -106,6 +136,13 @@ function searchResultsQuery(query, filters) {
   });
 }
 
+function codeSearchQuery(searchTexts) {
+  return queryOptions({
+    queryKey: ["codeSearch", searchTexts],
+    queryFn: ({ signal }) => fetchCodeFiles(searchTexts, signal),
+  });
+}
+
 /** Gives every filter key an array, so that equal filters share one cache entry. */
 const normalizeFilters = (filters = {}) =>
   Object.fromEntries(Object.values(FilterValues).map((key) => [key, filters[key] ?? []]));
@@ -119,24 +156,16 @@ function toSearchParams(query, filters) {
 async function fetchSearchResults(query, filters, signal) {
   const repositoryTree = await fetchJson("/search?" + toSearchParams(query, filters), signal);
   if (repositoryTree === null) {
-    return noSearchResults;
+    return { query, ...noSearchResults };
   }
   sortRepositoryTree(repositoryTree.subsidiarySites);
-  return { repositoryTree, models: getAllModels(repositoryTree).sort(byRelevanceTo(query)) };
+  return { query, repositoryTree, models: getAllModels(repositoryTree).sort(byRelevanceTo(query)) };
 }
 
-/**
- * Exact name match first, then names that start with the query, then by kind of hit: direct, translation, reference.
- * Then the newest first. Names compare regardless of upper and lower case.
- */
-function byRelevanceTo(query) {
-  const isExactMatch = (model) => model.name.toLowerCase() === query.toLowerCase();
-  const startsWithQuery = (model) => model.name.toLowerCase().startsWith(query.toLowerCase());
-  return (a, b) =>
-    isExactMatch(b) - isExactMatch(a) ||
-    startsWithQuery(b) - startsWithQuery(a) ||
-    hitKindOrder.indexOf(a.hitKind) - hitKindOrder.indexOf(b.hitKind) ||
-    new Date(b.publishingDate) - new Date(a.publishingDate);
+async function fetchCodeFiles(searchTexts, signal) {
+  const params = new URLSearchParams(searchTexts.map((text) => ["text", text]));
+  const { files } = await fetchJson("/search/code?" + params, signal);
+  return codeFilesByModel(files);
 }
 
 async function fetchSuggestions(term, filters, signal) {
