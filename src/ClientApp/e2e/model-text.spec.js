@@ -325,12 +325,13 @@ test("keeps the order of the old results while another search loads", async ({ p
   await expect(modelLinks(page)).toHaveText(["SO_Wald_V1", "Grundwasser_V1_1", "Wasser", "Hydrologie_V1"]);
 });
 
-test.describe("on a narrow window, the button of the filter drawer", () => {
+test.describe("on a narrow window, the filter drawer", () => {
   test.use({ viewport: { width: 390, height: 844 } });
   const link = "/?query=Wasser&languageElement=implication";
-  const showButton = (page, name) => filterPanel(page).getByRole("button", { name, exact: true });
+  const showButton = (page) => filterPanel(page).getByRole("button", { name: "Resultate anzeigen", exact: true });
+  const drawerStatus = (page) => filterPanel(page).getByRole("status");
 
-  test("states no number while the text search runs", async ({ page }) => {
+  test("announces that the text search runs, and then its result, with the same button", async ({ page }) => {
     let releaseResponse;
     const responseHeld = new Promise((resolve) => (releaseResponse = resolve));
     await mockApi(page, {
@@ -343,19 +344,22 @@ test.describe("on a narrow window, the button of the filter drawer", () => {
 
     await filterButton(page).click();
 
-    await expect(showButton(page, "Resultate anzeigen")).toBeVisible();
+    await expect(showButton(page)).toBeVisible();
+    await expect(drawerStatus(page)).toHaveText("Suche läuft …");
     releaseResponse();
-    await expect(showButton(page, "4 Modelle anzeigen")).toBeVisible();
+    await expect(drawerStatus(page)).toHaveText("4 Modelle gefunden");
+    await expect(showButton(page)).toBeVisible();
   });
 
-  test("states no number after the text search failed", async ({ page }) => {
+  test("announces that the text search failed", async ({ page }) => {
     await mockApi(page, { code: () => ({ status: 500 }) });
     await page.goto(link);
     await expect(failedHeading(page)).toBeVisible();
 
     await filterButton(page).click();
 
-    await expect(showButton(page, "Resultate anzeigen")).toBeVisible();
+    await expect(showButton(page)).toBeVisible();
+    await expect(drawerStatus(page)).toHaveText(/^Suche im Modelltext fehlgeschlagen/);
   });
 });
 
@@ -606,7 +610,8 @@ test.describe("in a narrow window", () => {
 
     await ownText(page).fill("BAG");
     await ownText(page).press("Enter");
-    await filterPanel(page).getByRole("button", { name: "4 Modelle anzeigen" }).click();
+    await expect(filterPanel(page).getByRole("status")).toHaveText("4 Modelle gefunden");
+    await filterPanel(page).getByRole("button", { name: "Resultate anzeigen" }).click();
 
     await expect(filterPanel(page)).toHaveCount(0);
     await expect(filterButton(page)).toBeFocused();

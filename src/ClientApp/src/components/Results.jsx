@@ -349,7 +349,7 @@ export function Results({ models, modelsQuery, repositoryTree, failed, announcer
       titleRef={filterTitle}
       models={foundModels ?? noModels}
       repositoryTree={repositoryTree}
-      resultCount={isCodeSearchLoading || codeSearchFailed ? null : filteredModels.length}
+      announcement={announcement}
       resetCount={resetCount}
       onReset={resetFilterAndCount}
       onFold={() => foldFilter(true)}

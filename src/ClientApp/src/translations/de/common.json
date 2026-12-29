@@ -139,8 +139,6 @@
   "show-all": "Alle {{count}} anzeigen",
   "show-all-models": "Alle Modelle anzeigen",
   "show-fewer": "Weniger anzeigen",
-  "show-models_one": "{{count}} Modell anzeigen",
-  "show-models_other": "{{count}} Modelle anzeigen",
   "show-results": "Resultate anzeigen",
   "technical-contact": "Technischer Kontakt",
   "text-too-short": "Mindestens 2 Zeichen eingeben.",

@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 import { SearchParams } from "../SearchParams";
 import { readPreference, storePreference } from "../storedPreference";
+import { visuallyHidden } from "../visuallyHidden";
 import { HitKindFilter } from "./HitKindFilter";
 import { IssuerFilter } from "./IssuerFilter";
 import { ModelTextFilter } from "./ModelTextFilter";
@@ -73,9 +74,10 @@ const drawerFooterLayout = {
  * options of a group count the models that the other groups let through, except those on the model text.
  *
  * `titleId` names the sidebar or the drawer around it; `titleRef` lets the results move the focus to the title.
- * `models` is the unfiltered result, `resultCount` the number of models the filter lets through, null while there is no
- * number to state. `onFold` folds the sidebar away, `onClose` closes the drawer. `onReset` resets the filter;
- * `resetCount` changes with every reset, also with one from outside, and drops what the filter keeps out of the URL.
+ * `models` is the unfiltered result. `announcement` is what screen readers hear about the results: the drawer hides the
+ * page behind it from them, so it says it itself. `onFold` folds the sidebar away, `onClose` closes the drawer.
+ * `onReset` resets the filter; `resetCount` changes with every reset, also with one from outside, and drops what the
+ * filter keeps out of the URL.
  */
 export function Filter({
   variant,
@@ -83,7 +85,7 @@ export function Filter({
   titleRef,
   models,
   repositoryTree,
-  resultCount,
+  announcement,
   resetCount,
   onReset,
   onFold,
@@ -206,11 +208,14 @@ export function Filter({
       </Box>
       {inDrawer && (
         <Box sx={drawerFooterLayout}>
+          <Box role="status" sx={visuallyHidden}>
+            {announcement}
+          </Box>
           <Button variant="outlined" disabled={!isFiltered} onClick={reset}>
             {t("reset")}
           </Button>
           <Button variant="contained" onClick={onClose} sx={{ flex: 1 }}>
-            {resultCount === null ? t("show-results") : t("show-models", { count: resultCount })}
+            {t("show-results")}
           </Button>
         </Box>
       )}
