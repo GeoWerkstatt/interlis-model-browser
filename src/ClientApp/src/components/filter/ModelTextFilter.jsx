@@ -15,9 +15,17 @@ const SHORT_LIST_LENGTH = 4;
  * stands below them, as the field above the options of other groups searches among those.
  *
  * `selected` holds the keys of the ticked elements and `modelText` the own text or null; onElementsChange and
- * onTextChange get their new values.
+ * onTextChange get their new values. `selectedCount` is the number that the heading shows.
  */
-export function ModelTextFilter({ selected, modelText, open, onToggle, onElementsChange, onTextChange }) {
+export function ModelTextFilter({
+  selected,
+  modelText,
+  selectedCount,
+  open,
+  onToggle,
+  onElementsChange,
+  onTextChange,
+}) {
   const { t } = useTranslation("common");
   const options = useMemo(
     () =>
@@ -32,7 +40,7 @@ export function ModelTextFilter({ selected, modelText, open, onToggle, onElement
     <FilterSection
       id="filter-modelText"
       title={t("model-text")}
-      selectedCount={selected.length + (modelText === null ? 0 : 1)}
+      selectedCount={selectedCount}
       open={open}
       onToggle={onToggle}
     >

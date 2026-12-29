@@ -39,6 +39,11 @@ test.describe("the filter by model text of a link", () => {
     // By date, Grundwasser_V1_1 would come before SO_Wald_V1. Hydrologie_V1 only references a match.
     await expect(modelLinks(page)).toHaveText(["Wasser", "SO_Wald_V1", "Grundwasser_V1_1", "Hydrologie_V1"]);
     expect(requests.code.map((params) => params.toString())).toEqual(["text=CONSTRAINT+%3D%3E"]);
+
+    // Without a term no name stands out, so only the kind of hit comes before the order of the text search.
+    await page.goto("/?query=&languageElement=implication");
+
+    await expect(modelLinks(page)).toHaveText(["SO_Wald_V1", "Grundwasser_V1_1", "Wasser", "Hydrologie_V1"]);
   });
 
   test("shows every model of a file", async ({ page }) => {

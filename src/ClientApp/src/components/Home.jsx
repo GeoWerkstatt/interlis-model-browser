@@ -9,9 +9,7 @@ import { HomeIntro } from "./HomeIntro";
 import { ExampleSearches } from "./ExampleSearches";
 import { useOnHomeLink } from "./HomeLink";
 import { readFilters } from "./FilterValues";
-import { searchTextsOf } from "./filter/modelText";
-import { readResultFilter } from "./filter/ResultFilter";
-import { SearchParams, startSearch } from "./SearchParams";
+import { modelSearchTextsOf, SearchParams, startSearch } from "./SearchParams";
 import { useLayoutSwitchMotion } from "./useLayoutSwitchMotion";
 import { visuallyHidden } from "./visuallyHidden";
 import { useLoadCodeSearch, useLoadSearchResults, useSearchResults, useSuggestions } from "../queries";
@@ -105,7 +103,7 @@ export function Home() {
     if (term === query) {
       loadSearchResults(term, filters).catch(() => {});
     }
-    const searchTexts = next.get(SearchParams.HideFilter) === "true" ? [] : searchTextsOf(readResultFilter(next));
+    const searchTexts = modelSearchTextsOf(next);
     if (searchTexts.length > 0) {
       loadCodeSearch(searchTexts).catch(() => {});
     }

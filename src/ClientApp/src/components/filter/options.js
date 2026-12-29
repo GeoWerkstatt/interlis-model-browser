@@ -3,8 +3,8 @@ import { foldText } from "../textSearch";
 /**
  * What the groups of the filter do with their options, { value, label, detail, count, isSelected, isPartial }: `detail`
  * is an address or several on lines of their own, `count` the number of models the option lets through under the filters
- * of the other groups, and `isPartial` marks an option of which only a part is selected. An option can have
- * `subOptions`, which show below it when `showsSubOptions` is true.
+ * of the other groups, missing where that number is not known, and `isPartial` marks an option of which only a part is
+ * selected. An option can have `subOptions`, which show below it when `showsSubOptions` is true.
  */
 
 /** The part of an option that is the same in every group. `counts` maps the values of the group to their counts. */

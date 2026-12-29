@@ -70,7 +70,7 @@ const drawerFooterLayout = {
  * The filter: its title, its groups and the controls around them, as `variant` "sidebar" beside the results or
  * "drawer" on narrow windows, where a footer resets the filter and closes the drawer. It shows the filter of the URL
  * (ResultFilter.js) and writes every change there at once. Nothing selected in a group lets all models through; the
- * options of a group count the models that the other groups let through.
+ * options of a group count the models that the other groups let through, except those on the model text.
  *
  * `titleId` names the sidebar or the drawer around it; `titleRef` lets the results move the focus to the title.
  * `models` is the unfiltered result, `resultCount` the number of models the filter lets through, null while there is no
@@ -91,7 +91,8 @@ export function Filter({
 }) {
   const { t } = useTranslation("common");
   const { filter, changeFilter } = useResultFilter();
-  // A new search starts the lists over: short, and without a text in their search fields.
+  // A new search starts the lists over: short, and without a text in their search fields. It also drops an own text for
+  // the model files that is not applied.
   const [searchParams] = useSearchParams();
   const searchTerm = searchParams.get(SearchParams.Query);
   const isFiltered = activeFilterCountOf(filter) > 0;
@@ -182,6 +183,7 @@ export function Filter({
           {...groupProps("modelText")}
           selected={filter.languageElements}
           modelText={filter.modelText}
+          selectedCount={selectionCountsOf(filter).modelText}
           onElementsChange={changeParam(ResultFilterParams.LanguageElements)}
           onTextChange={changeParam(ResultFilterParams.ModelText)}
         />

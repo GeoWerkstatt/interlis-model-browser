@@ -25,7 +25,6 @@ import { useCodeSearch } from "../queries";
 import { withCodeFiles } from "./codeFiles";
 import { Filter } from "./filter/Filter";
 import { FilterChips } from "./filter/FilterChips";
-import { searchTextsOf } from "./filter/modelText";
 import { activeFilterCountOf, filterModels } from "./filter/ResultFilter";
 import { useResultFilter } from "./filter/useResultFilter";
 import { hitKindOrder } from "./hitKinds";
@@ -38,6 +37,7 @@ import {
   SearchParams,
   TABLE_PAGE_SIZES,
   TABLE_VIEW,
+  modelSearchTextsOf,
   readPage,
   readTablePageSize,
   tablePageSizeParam,
@@ -61,7 +61,6 @@ const FILTER_TITLE_ID = "result-filter-title";
 // Whether the reader folded the filter sidebar away, kept by the browser rather than in the URL: it changes no result.
 const filterFoldedKey = "filter.folded";
 const noModels = [];
-const noSearchTexts = [];
 const spinnerLayout = { mt: 20, display: "flex", justifyContent: "center" };
 const tableLayout = { mt: 6 };
 // A table without models to show stays mounted, as its columns and its sorting live in it: invisible, out of reach and
@@ -166,7 +165,7 @@ export function Results({ models, modelsQuery, repositoryTree, failed, announcer
   const filterTitle = useRef(null);
   const { filter, resetFilter } = useResultFilter();
   // Does not wait for the models, so both requests of a shared link run side by side.
-  const codeSearch = useCodeSearch(hidesFilter ? noSearchTexts : searchTextsOf(filter));
+  const codeSearch = useCodeSearch(modelSearchTextsOf(searchParams));
   const isCodeSearchLoading = canFilter && codeSearch.isLoading;
   const codeSearchFailed = canFilter && codeSearch.failed;
   const { filesByModel } = codeSearch;

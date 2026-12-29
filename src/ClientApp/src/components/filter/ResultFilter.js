@@ -5,8 +5,9 @@ import { issuerSelectionOf } from "./issuers";
 import { isLanguageElement, readModelText } from "./modelText";
 
 /**
- * The URL parameters of the filter beside the results. They filter the loaded result in the browser, while the fixed
- * filters of an embedded link (FilterValues.js) go to the backend; the names differ, so one link can hold both.
+ * The URL parameters of the filter beside the results. They filter the loaded result in the browser, except the two on
+ * the model text, whose texts the backend searches the files for (useCodeSearch). The fixed filters of an embedded link
+ * (FilterValues.js) go to the backend too; the names differ, so one link can hold both.
  *
  * The option groups hold the values a reader selected: nothing selected lets every model through, and a value that a
  * later crawl adds shows up unselected. The `excluded…` parameters of older links are not read, so such a link shows
