@@ -8,6 +8,7 @@ import { useLoadSearchResults, useModel, useModelMatches } from "../queries";
 import { FileLink } from "./FileLink";
 import { readFilters } from "./FilterValues";
 import { ModelPreview } from "./ModelPreview";
+import { OpenAtTop } from "./OpenAtTop";
 import { referencedModelOf } from "./referencedModel";
 import { SchemaLanguages } from "./SchemaLanguages";
 import { modelSearchTextsOf, SearchParams, startSearch, withChanges } from "./SearchParams";
@@ -51,6 +52,8 @@ export function Detail() {
 
   return (
     <Box sx={pageLayout}>
+      {/* Anew for each model, as going from one to another keeps this page mounted. */}
+      <OpenAtTop key={`top/${md5}/${name}`} />
       <Button
         component={RouterLink}
         to={{ pathname: "/", search: `?${withoutMatch(searchParams)}` }}

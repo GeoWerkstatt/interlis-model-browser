@@ -984,6 +984,7 @@ const themeOptions = {
                 borderRadius: radius.lg,
                 display: "flex",
                 flexDirection: "column",
+                scrollMarginTop: modelPreview.windowGap,
                 [modelPreview.highWindow]: { maxHeight: `calc(100dvh - ${px(2 * modelPreview.windowGap)})` },
                 // As high without the copy button, when there is nothing to copy.
                 "& .MuiCardHeader-root": {

@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Box, Card, CardContent, CardHeader, IconButton, Tooltip, Typography, useMediaQuery } from "@mui/material";
 import ContentCopyRoundedIcon from "@mui/icons-material/ContentCopyRounded";
 import { useTranslation } from "react-i18next";
@@ -6,11 +6,14 @@ import { useSearchParams } from "react-router";
 import { MarkedCode } from "./MarkedCode";
 import { MatchControl } from "./MatchControl";
 import { SearchParams, readMatch, withChanges } from "./SearchParams";
+import { useMatchScroll } from "./useMatchScroll";
 
 // How long the confirmation of a copy stays visible.
 const COPY_MESSAGE_MS = 4000;
 
 const noMatches = [];
+
+const headingLayout = (theme) => ({ "&:focus-visible": theme.focusVisible });
 
 /**
  * The content of a model file, `content`, with line numbers and its INTERLIS syntax in color, below a header with the
@@ -26,6 +29,12 @@ export function ModelPreview({ fileName, content, textSearch }) {
   const hasControlInHeader = useMediaQuery((theme) => theme.breakpoints.up("sm"), { noSsr: true });
   const matches = textSearch?.matches ?? noMatches;
   const currentMatch = readMatch(searchParams, matches.length);
+  const card = useRef(null);
+  const heading = useRef(null);
+  const scroller = useRef(null);
+  // As the page was opened: the buttons set the parameter too, but the reader is at the preview then.
+  const [opensAtPreview] = useState(() => !!content && textSearch !== null && searchParams.has(SearchParams.Match));
+  useMatchScroll({ card, heading, scroller, match: matches[currentMatch - 1], opensAtPreview });
 
   // The way back stays one step, however many matches a reader looks at.
   const jumpTo = (match) =>
@@ -36,16 +45,24 @@ export function ModelPreview({ fileName, content, textSearch }) {
   );
 
   return (
-    <Card variant="preview">
+    <Card ref={card} variant="preview">
       <CardHeader
         title={t("model-preview")}
         subheader={fileName}
-        slotProps={{ title: { component: "h2", id: headingId }, subheader: { variant: "monoS" } }}
+        slotProps={{
+          title: {
+            component: "h2",
+            id: headingId,
+            sx: headingLayout,
+            ...(matchControl && { ref: heading, tabIndex: -1, "aria-describedby": statusId }),
+          },
+          subheader: { variant: "monoS" },
+        }}
         action={content && <CopyButton text={content}>{hasControlInHeader && matchControl}</CopyButton>}
       />
       {!hasControlInHeader && matchControl && <Box data-match-row>{matchControl}</Box>}
       {content ? (
-        <Code content={content} matches={matches} currentMatch={currentMatch} labelledBy={headingId} />
+        <Code ref={scroller} content={content} matches={matches} currentMatch={currentMatch} labelledBy={headingId} />
       ) : (
         <Typography variant="body2" sx={{ px: 5, py: 4, color: "text.secondary" }}>
           {t("no-model-preview")}
@@ -59,10 +76,10 @@ export function ModelPreview({ fileName, content, textSearch }) {
  * The code in a scroller that keyboard users reach with Tab and scroll with the arrow keys. The line numbers are left
  * out of what screen readers read and of what a selection copies.
  */
-function Code({ content, matches, currentMatch, labelledBy }) {
+function Code({ ref, content, matches, currentMatch, labelledBy }) {
   const lineNumbers = useMemo(() => lineNumbersOf(content), [content]);
   return (
-    <CardContent role="region" aria-labelledby={labelledBy} tabIndex={0}>
+    <CardContent ref={ref} role="region" aria-labelledby={labelledBy} tabIndex={0}>
       <div data-code>
         <div data-line-numbers aria-hidden>
           {lineNumbers}
