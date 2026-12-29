@@ -1020,13 +1020,14 @@ const themeOptions = {
                   position: "relative",
                 },
                 "& .MuiCardHeader-action [data-match-control]": { marginRight: space[2] },
-                // Over the file name for its few seconds, so the buttons of the control never move.
+                // Over the file name for its few seconds, so the buttons of the control never move. The padding covers the
+                // whole line of the name; without a message, nothing lies over it.
                 "&:has([data-match-control]) [data-copy-message]": {
                   position: "absolute",
                   right: "100%",
-                  marginRight: space[2],
                   whiteSpace: "nowrap",
                   backgroundColor: color.surface.default,
+                  "&:not(:empty)": { padding: `2px ${px(space[2])} ${px(space[1])} 0` },
                 },
                 "& .MuiCardContent-root, & .MuiCardContent-root:last-child": {
                   flex: "0 1 auto",
