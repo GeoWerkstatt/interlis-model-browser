@@ -119,10 +119,13 @@ const chipsLayout = { display: "flex", alignItems: "center", gap: 1, height: "10
 const sized = (designedWidth, minWidth = 136) => ({ flex: designedWidth, minWidth });
 const valueOrNoValue = (value) => value || noValue;
 
-/** Where the detail page of a model is. It carries the current search, which is the detail page's way back. */
-const detailLocation = (model, searchParams) => ({
+/**
+ * Where the detail page of a model is. It carries the current search, which is the detail page's way back. `match` is
+ * the number of the match in the model text that it opens at; without it, it opens at the facts.
+ */
+const detailLocation = (model, searchParams, match = null) => ({
   pathname: `/detail/${model.mD5}/${model.name}`,
-  search: `?${searchParams}`,
+  search: `?${withChanges(searchParams, { [SearchParams.Match]: match })}`,
 });
 
 /** Links to the detail page of a model; the name is set in the monospace of model names. */
@@ -525,7 +528,11 @@ export function Results({ models, modelsQuery, repositoryTree, failed, announcer
           <Box sx={holdsModels ? heldLayout : undefined} inert={holdsModels}>
             <Box component="ol" sx={listLayout}>
               {filteredModels.slice((page - 1) * pageSize, page * pageSize).map((model) => (
-                <ResultCard key={model.id} model={model} detailLocation={detailLocation(model, searchParams)} />
+                <ResultCard
+                  key={model.id}
+                  model={model}
+                  detailLocationOf={(match) => detailLocation(model, searchParams, match)}
+                />
               ))}
             </Box>
             {pageCount > 1 && (

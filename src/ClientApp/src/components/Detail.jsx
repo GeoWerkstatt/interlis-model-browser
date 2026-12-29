@@ -10,12 +10,14 @@ import { readFilters } from "./FilterValues";
 import { ModelPreview } from "./ModelPreview";
 import { referencedModelOf } from "./referencedModel";
 import { SchemaLanguages } from "./SchemaLanguages";
-import { modelSearchTextsOf, SearchParams, startSearch } from "./SearchParams";
+import { modelSearchTextsOf, SearchParams, startSearch, withChanges } from "./SearchParams";
 import { formatDate, hostnameOf, noValue } from "./Utils";
 
 const pageLayout = { display: "flex", flexDirection: "column", gap: 6, pt: 6, pb: 16 };
 const backLinkLayout = { alignSelf: "flex-start" };
 const noMatches = [];
+/** The search parameters for a link away from the page. The match belongs to the file that the page shows. */
+const withoutMatch = (searchParams) => withChanges(searchParams, { [SearchParams.Match]: null });
 // The spinner as far below the back link as the results page shows it below the search field.
 const loadingLayout = { mt: 14, display: "flex", justifyContent: "center" };
 // The name with its marks, and the links, which move below the name when both do not fit beside each other.
@@ -51,7 +53,7 @@ export function Detail() {
     <Box sx={pageLayout}>
       <Button
         component={RouterLink}
-        to={{ pathname: "/", search: `?${searchParams}` }}
+        to={{ pathname: "/", search: `?${withoutMatch(searchParams)}` }}
         startIcon={<ArrowBackRoundedIcon />}
         sx={backLinkLayout}
       >
@@ -206,7 +208,7 @@ function ReferencedModels({ names, version, schemaLanguage }) {
     if (referencedModel) {
       navigate({
         pathname: "/detail/" + referencedModel.mD5 + "/" + referencedModel.name,
-        search: `?${searchParams}`,
+        search: `?${withoutMatch(searchParams)}`,
       });
     } else {
       navigate({ pathname: "/", search: `?${startSearch(searchParams, modelName)}` });

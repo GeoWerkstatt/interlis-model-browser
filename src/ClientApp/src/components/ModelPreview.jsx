@@ -1,10 +1,11 @@
 import { useEffect, useId, useMemo, useState } from "react";
-import { Card, CardContent, CardHeader, IconButton, Tooltip, Typography } from "@mui/material";
+import { Box, Card, CardContent, CardHeader, IconButton, Tooltip, Typography, useMediaQuery } from "@mui/material";
 import ContentCopyRoundedIcon from "@mui/icons-material/ContentCopyRounded";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 import { MarkedCode } from "./MarkedCode";
-import { readMatch } from "./SearchParams";
+import { MatchControl } from "./MatchControl";
+import { SearchParams, readMatch, withChanges } from "./SearchParams";
 
 // How long the confirmation of a copy stays visible.
 const COPY_MESSAGE_MS = 4000;
@@ -20,9 +21,19 @@ const noMatches = [];
 export function ModelPreview({ fileName, content, textSearch }) {
   const { t } = useTranslation("common");
   const headingId = useId();
-  const [searchParams] = useSearchParams();
+  const statusId = useId();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const hasControlInHeader = useMediaQuery((theme) => theme.breakpoints.up("sm"), { noSsr: true });
   const matches = textSearch?.matches ?? noMatches;
   const currentMatch = readMatch(searchParams, matches.length);
+
+  // The way back stays one step, however many matches a reader looks at.
+  const jumpTo = (match) =>
+    setSearchParams(withChanges(searchParams, { [SearchParams.Match]: match }), { replace: true });
+
+  const matchControl = content && textSearch && (
+    <MatchControl id={statusId} textSearch={textSearch} currentMatch={currentMatch} onJump={jumpTo} />
+  );
 
   return (
     <Card variant="preview">
@@ -30,8 +41,9 @@ export function ModelPreview({ fileName, content, textSearch }) {
         title={t("model-preview")}
         subheader={fileName}
         slotProps={{ title: { component: "h2", id: headingId }, subheader: { variant: "monoS" } }}
-        action={content && <CopyButton text={content} />}
+        action={content && <CopyButton text={content}>{hasControlInHeader && matchControl}</CopyButton>}
       />
+      {!hasControlInHeader && matchControl && <Box data-match-row>{matchControl}</Box>}
       {content ? (
         <Code content={content} matches={matches} currentMatch={currentMatch} labelledBy={headingId} />
       ) : (
@@ -73,10 +85,11 @@ function lineNumbersOf(text) {
 }
 
 /**
- * Copies `text` to the clipboard and says beside the button, also to screen readers, whether that worked. Each attempt
- * puts a new message element into the status region, so screen readers announce a repeated message again.
+ * Copies `text` to the clipboard and says beside the button, also to screen readers, whether that worked; `children`
+ * stand between the message and the button. Each attempt puts a new message element into the status region, so screen
+ * readers announce a repeated message again.
  */
-function CopyButton({ text }) {
+function CopyButton({ text, children }) {
   const { t } = useTranslation("common");
   const [copy, setCopy] = useState({ attempt: 0, message: null });
 
@@ -98,10 +111,12 @@ function CopyButton({ text }) {
       <Typography
         role="status"
         variant="caption"
+        data-copy-message
         sx={{ color: copy.message === "copy-failed" ? "error.main" : "text.secondary" }}
       >
         {copy.message && <span key={copy.attempt}>{t(copy.message)}</span>}
       </Typography>
+      {children}
       <Tooltip title={t("copy-to-clipboard")}>
         <IconButton onClick={copyText}>
           <ContentCopyRoundedIcon />

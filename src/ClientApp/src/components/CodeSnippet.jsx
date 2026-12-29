@@ -7,10 +7,11 @@ import { snippetLinesOf } from "./snippetLines";
 
 /**
  * The first match of the text search in a model's file, `file` (codeFiles.js), as code with line numbers and marked
- * terms, and below it how many more matches there are. Both link to the detail page at `detailLocation`. The line
- * numbers are left out of what screen readers read.
+ * terms, and below it how many more matches there are. The code links to the detail page at the first match, the number
+ * at the second one; `detailLocationOf` gives the location for a match. The line numbers are left out of what screen
+ * readers read.
  */
-export function CodeSnippet({ file: { snippet, matchCount }, detailLocation }) {
+export function CodeSnippet({ file: { snippet, matchCount }, detailLocationOf }) {
   const { t } = useTranslation("common");
   const lines = useMemo(() => snippetLinesOf(snippet), [snippet]);
   const lineNumberDigits = String(lines.at(-1).number).length;
@@ -19,7 +20,7 @@ export function CodeSnippet({ file: { snippet, matchCount }, detailLocation }) {
     <Stack sx={{ alignItems: "flex-start", gap: 2 }}>
       <Link
         component={RouterLink}
-        to={detailLocation}
+        to={detailLocationOf(1)}
         underline="none"
         style={{ "--line-number-digits": lineNumberDigits }}
         data-snippet-link
@@ -50,7 +51,7 @@ export function CodeSnippet({ file: { snippet, matchCount }, detailLocation }) {
         </code>
       </Link>
       {matchCount > 1 && (
-        <Link component={RouterLink} to={detailLocation} variant="caption" underline="hover">
+        <Link component={RouterLink} to={detailLocationOf(2)} variant="caption" underline="hover">
           {t("more-matches", { count: matchCount - 1 })}
         </Link>
       )}

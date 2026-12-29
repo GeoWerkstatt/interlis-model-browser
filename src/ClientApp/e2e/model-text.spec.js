@@ -933,7 +933,7 @@ test.describe("the code snippet of a card", () => {
     await expect(card.getByRole("link", { name: "37 weitere Fundstellen" })).toBeVisible();
     await snippetLink(card).click();
 
-    await expect(page).toHaveURL(/\/detail\/0{31}1\/Wasser\?query=Wasser&languageElement=implication$/);
+    await expect(page).toHaveURL(/\/detail\/0{31}1\/Wasser\?query=Wasser&languageElement=implication&match=1$/);
   });
 
   test("tells a single further match in the singular", async ({ page }) => {

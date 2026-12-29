@@ -1,8 +1,10 @@
 import { expect, test } from "@playwright/test";
+import { codeFile, codeResult } from "./fixtures/codeResult.js";
 import { findModelDetails } from "./fixtures/modelDetails.js";
-import { matchesOf } from "./fixtures/modelMatches.js";
+import { fileOfLines, matchesOf } from "./fixtures/modelMatches.js";
 import { md5Of } from "./fixtures/searchResult.js";
 import { mockApi } from "./support/mockApi.js";
+import { homeLink, resultCards, searchFor } from "./support/ui.js";
 
 const wasser = `/detail/${md5Of(1)}/Wasser`;
 const search = "?query=Wasser&modelText=CONSTRAINT";
@@ -13,6 +15,11 @@ const modelName = (page) => page.getByRole("heading", { level: 1 });
 const spinner = (page) => page.getByRole("progressbar", { name: "Modell wird geladen …" });
 const marks = (page) => preview(page).locator("mark");
 const currentMarks = (page) => preview(page).locator("mark[aria-current=true]");
+const position = (page) => page.getByRole("status").filter({ hasText: "Fundstelle" });
+const previousButton = (page) => page.getByRole("button", { name: "Vorherige Fundstelle" });
+const nextButton = (page) => page.getByRole("button", { name: "Nächste Fundstelle" });
+const copyButton = (page) => page.getByRole("button", { name: "In die Zwischenablage kopieren" });
+const threeLines = "CONSTRAINT 1;\nCONSTRAINT 2;\nCONSTRAINT 3;";
 
 /** Answers the requests for Wasser with a file of this content and with its matches. */
 const answer = (content, matches = matchesOf(content, "CONSTRAINT")) => ({
@@ -198,4 +205,222 @@ test.describe("the current match", () => {
       expect(await lineOf(currentMarks(page).first())).toBe("A");
     });
   }
+});
+
+test.describe("the links", () => {
+  const openResults = async (page, params = "") => {
+    const requests = await mockApi(page, {
+      ...answer(threeLines),
+      code: () => ({ json: codeResult(codeFile(["Wasser"], { matchCount: 3 })) }),
+    });
+    await page.goto(`/${search}${params}`);
+    await expect(resultCards(page)).toHaveCount(1);
+    return requests;
+  };
+  const detailUrl = (params = "") => new RegExp(`${wasser}\\?query=Wasser&modelText=CONSTRAINT${params}$`);
+
+  test("lead from the snippet to its match, and from the further matches to the second one", async ({ page }) => {
+    await openResults(page);
+    await page.getByRole("link", { name: /MANDATORY CONSTRAINT/ }).click();
+    await expect(page).toHaveURL(detailUrl("&match=1"));
+    await expect(position(page)).toContainText("Fundstelle 1 von 3");
+    await page.goBack();
+
+    await page.getByRole("link", { name: "2 weitere Fundstellen" }).click();
+
+    await expect(page).toHaveURL(detailUrl("&match=2"));
+    await expect(position(page)).toContainText("Fundstelle 2 von 3");
+  });
+
+  for (const view of ["", "&view=table"]) {
+    test(`have no match behind the model name${view && " in the table"}`, async ({ page }) => {
+      await mockApi(page, {
+        ...answer(threeLines),
+        code: () => ({ json: codeResult(codeFile(["Wasser"], { matchCount: 3 })) }),
+      });
+      await page.goto(`/${search}${view}&match=3`);
+
+      await page.getByRole("link", { name: "Wasser", exact: true }).click();
+
+      await expect(page).toHaveURL(detailUrl(view));
+      await expect(position(page)).toContainText("Fundstelle 1 von 3");
+    });
+  }
+
+  test("drop the match on the way back and to the home page", async ({ page }) => {
+    await openResults(page);
+    await page.goto(`${wasser}${search}&match=2`);
+
+    await expect(page.getByRole("link", { name: "Zurück zur Suche" })).toHaveAttribute("href", `/${search}`);
+    await homeLink(page).click();
+
+    await expect(page).toHaveURL(/:44416\/\??$/);
+  });
+
+  test("drop the match in a new search", async ({ page }) => {
+    await openResults(page, "&match=2");
+
+    await searchFor(page, "Wald");
+
+    await expect(page).toHaveURL(/\/\?query=Wald&modelText=CONSTRAINT$/);
+  });
+
+  test("keep the filter but not the match for a referenced model", async ({ page }) => {
+    const wasserLeitungen = `/detail/${md5Of(2)}/Wasser_Leitungen_V1`;
+    await mockApi(page, { matches: () => ({ json: matchesOf("INTERLIS 2.3;", "INTERLIS") }) });
+    await page.goto(`${wasserLeitungen}?query=Leitung&modelText=INTERLIS&match=1`);
+
+    await page.getByRole("button", { name: "Wasser", exact: true }).click();
+
+    await expect(page).toHaveURL(new RegExp(`${wasser}\\?query=Leitung&modelText=INTERLIS$`));
+    await expect(modelName(page)).toHaveText("Wasser");
+    await expect(marks(page)).toHaveText(["INTERLIS"]);
+
+    // No model has this name, so it is searched for.
+    await page.goto(`${wasserLeitungen}?query=Leitung&modelText=INTERLIS&match=1`);
+    await page.getByRole("button", { name: "Units", exact: true }).click();
+    await expect(page).toHaveURL(/\/\?query=Units&modelText=INTERLIS$/);
+  });
+});
+
+test.describe("the jump control", () => {
+  test("steps through the matches in the URL, without entries in the history", async ({ page }) => {
+    await mockApi(page, answer(threeLines));
+    await page.goto(wasser + search);
+    const entries = await page.evaluate(() => history.length);
+    await expect(position(page)).toHaveText("Fundstelle 1 von 3, Zeile 1");
+    await expect(previousButton(page)).toBeDisabled();
+
+    await nextButton(page).click();
+
+    await expect(page).toHaveURL(/&match=2$/);
+    await expect(position(page)).toHaveText("Fundstelle 2 von 3, Zeile 2");
+    await expect(previousButton(page)).toBeEnabled();
+    await nextButton(page).click();
+    await expect(position(page)).toHaveText("Fundstelle 3 von 3, Zeile 3");
+    await expect(nextButton(page)).toBeDisabled();
+    await previousButton(page).click();
+    await previousButton(page).click();
+    await expect(page).toHaveURL(/&match=1$/);
+    expect(await page.evaluate(() => history.length)).toBe(entries);
+  });
+
+  test("keeps the focus on a button that has nowhere left to go", async ({ page }) => {
+    await mockApi(page, answer(threeLines));
+    await page.goto(`${wasser}${search}&match=2`);
+    await nextButton(page).focus();
+
+    await page.keyboard.press("Enter");
+
+    await expect(nextButton(page)).toBeDisabled();
+    await expect(nextButton(page)).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/&match=3$/);
+    await expect(nextButton(page)).toBeFocused();
+  });
+
+  test("changes nothing but the marks of the two matches in the code", async ({ page }) => {
+    await mockApi(page, answer(threeLines));
+    await page.goto(wasser + search);
+    await preview(page).evaluate((code) => {
+      window.changes = [];
+      new MutationObserver((records) =>
+        window.changes.push(...records.map(({ type, target }) => `${type} ${target.tagName}`)),
+      ).observe(code, { subtree: true, childList: true, attributes: true, characterData: true });
+    });
+
+    await nextButton(page).click();
+
+    await expect(position(page)).toContainText("Fundstelle 2");
+    expect(await page.evaluate(() => window.changes)).toEqual(["attributes MARK", "attributes MARK"]);
+  });
+
+  test("has no buttons for a single match", async ({ page }) => {
+    await mockApi(page, answer("CONSTRAINT;"));
+
+    await page.goto(wasser + search);
+
+    await expect(position(page)).toHaveText("Fundstelle 1 von 1, Zeile 1");
+    await expect(nextButton(page)).toHaveCount(0);
+    await expect(previousButton(page)).toHaveCount(0);
+  });
+
+  for (const [name, matches, text] of [
+    ["nothing is found", { json: [] }, "Keine Fundstelle"],
+    ["the model is not known", { status: 204 }, "Keine Fundstelle"],
+    ["the request fails", { status: 500 }, "Suche im Modelltext fehlgeschlagen"],
+  ]) {
+    test(`says so when ${name}`, async ({ page }) => {
+      await mockApi(page, { ...answer(threeLines), matches: () => matches });
+
+      await page.goto(wasser + search);
+
+      await expect(page.getByText(text, { exact: true })).toBeVisible();
+      await expect(nextButton(page)).toHaveCount(0);
+    });
+  }
+
+  test("is missing without a filter and without a file", async ({ page }) => {
+    // The stub's own models: Wasser has a file, Abwasser_V2 has none.
+    await mockApi(page, { matches: answer(threeLines).matches });
+    await page.goto(`${wasser}?query=Wasser`);
+    await expect(copyButton(page)).toBeVisible();
+    await expect(position(page)).toHaveCount(0);
+
+    await page.goto(`/detail/${md5Of(3)}/Abwasser_V2${search}`);
+    await expect(page.getByText("Keine Modellvorschau verfügbar")).toBeVisible();
+    await expect(position(page)).toHaveCount(0);
+  });
+
+  for (const { width, order } of [
+    { width: 1280, order: [previousButton, nextButton, copyButton] },
+    { width: 375, order: [copyButton, previousButton, nextButton] },
+    { width: 320, order: [copyButton, previousButton, nextButton] },
+  ]) {
+    test(`fits a window ${width} px wide, and Tab follows what one sees`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      const content = fileOfLines(
+        1300,
+        Object.fromEntries(Array.from({ length: 1200 }, (_, i) => [i + 1, "CONSTRAINT;"])),
+      );
+      await mockApi(page, answer(content));
+      await page.goto(`${wasser}${search}&match=1100`);
+      await expect(position(page)).toContainText("Fundstelle 1100 von 1200");
+
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      const card = await preview(page).evaluate((code) => code.parentElement.getBoundingClientRect().height);
+      expect(card).toBe(800 - 48);
+      expect((await preview(page).boundingBox()).height).toBeGreaterThanOrEqual(240);
+
+      await order[0](page).focus();
+      for (const control of order.slice(1)) {
+        await page.keyboard.press("Tab");
+        await expect(control(page)).toBeFocused();
+      }
+      await page.keyboard.press("Tab");
+      await expect(preview(page)).toBeFocused();
+    });
+  }
+
+  test.describe("while the copy button tells its outcome", () => {
+    test.use({ permissions: ["clipboard-read", "clipboard-write"] });
+
+    for (const width of [1280, 600, 375]) {
+      test(`stays where it is at ${width} px`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 800 });
+        await mockApi(page, answer(threeLines));
+        await page.goto(wasser + search);
+        await expect(position(page)).toBeVisible();
+        // Fonts that arrive late move the page.
+        await page.evaluate(() => document.fonts.ready);
+        await copyButton(page).scrollIntoViewIfNeeded();
+        const before = await nextButton(page).boundingBox();
+
+        await copyButton(page).click();
+
+        await expect(page.getByText("Kopiert")).toBeVisible();
+        expect(await nextButton(page).boundingBox()).toEqual(before);
+      });
+    }
+  });
 });

@@ -117,15 +117,20 @@ const filterChip = { removeButton: 24, removeIcon: 14 };
 // on phones the label above the value.
 const factsCard = { paddingBlock: space[1], rowPaddingBlock: 14, phoneRowPaddingBlock: space[3], labelWidth: 220 };
 // The model preview (Card variant="preview"): a header row as high as its copy button and 10 px round it, with its line
-// below, then the file in a dark scroller of its own. The scroller fits in the window together with the header row, the
-// card's border and 24 px above and below, so the file scrolls without the page having to; it never gets shorter than
-// 240 px. The line numbers stand in a 52 px column 20 px before the code.
+// below, on phones with the row of the match control as its second one, then the file in a dark scroller of its own.
+// The card fits in the window with 24 px above and below, so the file scrolls without the page having to. In windows
+// too low for that beside a header of several rows, the scroller is 240 px high instead. The line numbers stand in a
+// 52 px column 20 px before the code.
 const previewHeaderPaddingBlock = 10;
 const previewHeaderHeight = iconButton.default.size + 2 * previewHeaderPaddingBlock + 1;
 const modelPreview = {
   headerPadding: `${px(previewHeaderPaddingBlock)} ${px(space[3])} ${px(previewHeaderPaddingBlock)} ${px(space[5])}`,
   headerHeight: previewHeaderHeight,
-  codeMaxHeight: `max(240px, calc(100dvh - ${px(previewHeaderHeight + 2 + 2 * space[6])}))`,
+  matchRowPadding: `0 ${px(space[3])} ${px(previewHeaderPaddingBlock)} ${px(space[5])}`,
+  matchRowHeight: iconButton.default.size + previewHeaderPaddingBlock + 1,
+  windowGap: space[6],
+  highWindow: "@media (min-height: 480px)",
+  lowWindowCodeHeight: 240,
   codePaddingBlock: space[4],
   lineNumbersWidth: 52,
   lineNumbersGap: space[5],
@@ -360,6 +365,12 @@ const themeOptions = {
       styleOverrides: {
         root: {
           borderRadius: radius.sm,
+          // A button that keeps the focus while it is disabled.
+          "&[aria-disabled=true]": {
+            color: color.border.strong,
+            cursor: "default",
+            "&:hover": { backgroundColor: "transparent" },
+          },
           variants: [
             {
               props: { size: "medium" },
@@ -964,16 +975,30 @@ const themeOptions = {
             // The model preview: a CardHeader with the title, the file name as subheader and the copy button as action,
             // and the file in a dark CardContent that scrolls in both directions and takes keyboard focus. In it, a <pre>
             // holds the code, with the tokens to color in spans marked data-token with their kind, and the line numbers
-            // in the element marked data-line-numbers stay at the left edge while the code scrolls sideways.
+            // in the element marked data-line-numbers stay at the left edge while the code scrolls sideways. On phones,
+            // the element marked data-match-row below the header holds the control for the matches, marked
+            // data-match-control; elsewhere it stands in the header.
             {
               props: { variant: "preview" },
               style: {
                 borderRadius: radius.lg,
+                display: "flex",
+                flexDirection: "column",
+                [modelPreview.highWindow]: { maxHeight: `calc(100dvh - ${px(2 * modelPreview.windowGap)})` },
                 // As high without the copy button, when there is nothing to copy.
                 "& .MuiCardHeader-root": {
+                  flex: "none",
                   minHeight: modelPreview.headerHeight,
                   gap: space[3],
                   padding: modelPreview.headerPadding,
+                  borderBottom: `1px solid ${color.border.default}`,
+                },
+                "& .MuiCardHeader-root:has(+ [data-match-row])": { borderBottom: "none" },
+                "& [data-match-row]": {
+                  flex: "none",
+                  display: "flex",
+                  minHeight: modelPreview.matchRowHeight,
+                  padding: modelPreview.matchRowPadding,
                   borderBottom: `1px solid ${color.border.default}`,
                 },
                 "& .MuiCardHeader-content": {
@@ -990,9 +1015,21 @@ const themeOptions = {
                   alignSelf: "center",
                   gap: space[2],
                   margin: 0,
+                  position: "relative",
+                },
+                "& .MuiCardHeader-action [data-match-control]": { marginRight: space[2] },
+                // Over the file name for its few seconds, so the buttons of the control never move.
+                "&:has([data-match-control]) [data-copy-message]": {
+                  position: "absolute",
+                  right: "100%",
+                  marginRight: space[2],
+                  whiteSpace: "nowrap",
+                  backgroundColor: color.surface.default,
                 },
                 "& .MuiCardContent-root, & .MuiCardContent-root:last-child": {
-                  maxHeight: modelPreview.codeMaxHeight,
+                  flex: "0 1 auto",
+                  maxHeight: modelPreview.lowWindowCodeHeight,
+                  [modelPreview.highWindow]: { maxHeight: "none" },
                   padding: 0,
                   overflow: "auto",
                   backgroundColor: color.code.dark.background,
