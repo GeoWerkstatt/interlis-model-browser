@@ -2,7 +2,7 @@
  * The response of `GET /search` in the shape the backend returns: the repository tree from the root,
  * serialized by System.Text.Json with camelCase names (`MD5` becomes `mD5`).
  *
- * The values are chosen for the assertions in the specs; the spec's section "Test data" explains them.
+ * The values are chosen for the assertions in the specs.
  */
 
 export const repositories = {

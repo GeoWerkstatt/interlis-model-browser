@@ -27,7 +27,6 @@ export const getAllModels = (repositoryNode) => {
   ];
 };
 
-/** The host of an address, such as models.interlis.ch for https://models.interlis.ch/. */
 export const hostnameOf = (uri) => new URL(uri).hostname;
 
 /** Shown for a fact the model does not state. */

@@ -10,8 +10,7 @@ import { isLanguageElement, readModelText } from "./modelText";
  * (FilterValues.js) go to the backend too; the names differ, so one link can hold both.
  *
  * The option groups hold the values a reader selected: nothing selected lets every model through, and a value that a
- * later crawl adds shows up unselected. The `excluded…` parameters of older links are not read, so such a link shows
- * the unfiltered result.
+ * later crawl adds shows up unselected.
  */
 export const ResultFilterParams = {
   /** Names of the repositories whose models stay. */
@@ -170,7 +169,6 @@ const groupTests = {
 
 const failedGroupsOf = (model, filter) => Object.keys(groupTests).filter((group) => !groupTests[group](model, filter));
 
-/** Returns the models that pass the filter, in their order. */
 export const filterModels = (models, filter) => models.filter((model) => failedGroupsOf(model, filter).length === 0);
 
 /**

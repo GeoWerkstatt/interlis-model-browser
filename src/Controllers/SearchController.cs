@@ -33,8 +33,8 @@ public class SearchController : ControllerBase
     /// <param name="issuers" example='["http://www.interlis.ch/models","http://www.geo.admin.ch", "http://models.geo.bl.ch/AfW"]'>The issuers to filter the found models by.</param>
     /// <param name="schemaLanguages" example='["ili1","ili2_2","ili2_3" "ili2_4"]'>The schemaLanguages to filter the found models by.</param>
     /// <param name="dependsOnModels" example='["CHAdminCodes_V1", "GeometryCHLV95_V1"]'>The dependsOnModels list to filter the found models by.</param>
-    /// <param name="publishedFrom">The search result contains only models that were published after this date.</param>
-    /// <param name="publishedTo">The search result contains only models that were published before this date.</param>
+    /// <param name="publishedFrom">The search result contains only models that were published on or after this date, and models without a publishing date.</param>
+    /// <param name="publishedTo">The search result contains only models that were published on or before this date, and models without a publishing date.</param>
     /// <param name="cancellationToken">Cancels the search when the client disconnects.</param>
     /// <returns>
     /// The root of the <see cref="Repository"/> tree or <c>null</c> if no <see cref="Model"/>

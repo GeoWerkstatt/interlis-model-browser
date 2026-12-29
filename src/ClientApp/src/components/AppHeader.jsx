@@ -7,7 +7,6 @@ import { EmbedDialog } from "./EmbedDialog";
 import { ImpressumDialog } from "./ImpressumDialog";
 import { LanguageSelect } from "./LanguageSelect";
 
-/** The navy bar at the top of every page: the app name on the left, Impressum, embed code and language on the right. */
 export function AppHeader() {
   const [openImpressum, setOpenImpressum] = useState(false);
   const [openEmbed, setOpenEmbed] = useState(false);

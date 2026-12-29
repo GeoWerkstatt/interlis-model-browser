@@ -111,7 +111,6 @@ const resultCard = {
 // The filter sidebar (Card variant="filter"): its groups run to 16 px from its edges, a little less at the bottom, where
 // the last group already ends with its own space.
 const filterSidebar = { padding: `${px(space[4])} ${px(space[4])} ${px(space[2])}` };
-// The chip of an active filter (Chip variant="filter"): its round remove button and the icon in it.
 const filterChip = { removeButton: 24, removeIcon: 14 };
 // The facts of a model on its detail page (Card variant="facts"): each fact a row with its label in a column of its own,
 // on phones the label above the value.
@@ -609,7 +608,7 @@ const themeOptions = {
     MuiInputLabel: {
       styleOverrides: {
         root: {
-          // Centers the resting label in the 40 px and 32 px inputs; the shrunk label sits on the outline as before.
+          // Centers the resting label in the 40 px and 32 px inputs; the shrunk label sits on the outline.
           variants: [
             {
               props: { variant: "outlined" },
@@ -792,7 +791,6 @@ const themeOptions = {
       },
     },
 
-    // The items 4 px apart, the first one at the start of the content.
     MuiPagination: {
       styleOverrides: {
         ul: { gap: space[1] },
@@ -1096,7 +1094,6 @@ const themeOptions = {
       defaultProps: {
         columnHeaderHeight: 44,
         rowHeight: 52,
-        // The column chooser opens below its button at the start of the toolbar, its search field 40 px high.
         slotProps: {
           panel: { placement: "bottom-start" },
           columnsManagement: { searchInputProps: { size: "medium" } },
@@ -1166,7 +1163,7 @@ const themeOptions = {
         },
       },
     },
-    // The result table's pagination, the app's only TablePagination: its parts 24 px apart, the arrows 4 px.
+    // The result table's pagination.
     MuiTablePagination: {
       defaultProps: { slotProps: { select: { IconComponent: KeyboardArrowDownRoundedIcon } } },
       styleOverrides: {
@@ -1179,7 +1176,6 @@ const themeOptions = {
         selectLabel: { margin: 0, color: color.text.muted },
         displayedRows: { margin: 0 },
         input: { margin: 0 },
-        // The rows per page with its 18 px chevron 4 px after it.
         select: { paddingLeft: 0, paddingRight: paginationSelectIcon + space[1] },
         selectIcon: {
           top: `calc(50% - ${px(paginationSelectIcon / 2)})`,

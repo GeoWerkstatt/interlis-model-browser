@@ -136,7 +136,6 @@ export function useModelMatches(md5, name, searchTexts) {
   return { matches: data ?? null, isLoading, failed: isError && !data };
 }
 
-/** Loads the version of the running application. */
 export const useVersion = () =>
   useQuery({
     queryKey: ["version"],
@@ -224,10 +223,8 @@ async function fetchOk(url, signal) {
 const isTransient = (error) => error instanceof TypeError || (error instanceof HttpError && error.status >= 500);
 
 /**
- * Returns the value once it has stopped changing for `delayMs`, and undefined until then. Unlike the debounce hooks
- * of libraries such as use-debounce, the initial value waits as well instead of counting at once, so a value that
- * changes right after mount sends no request: the Autocomplete clears the prefilled search field of a shared link.
- * A prefilled value that stays counts after the delay like any other.
+ * Returns the value once it has stopped changing for `delayMs`, and undefined until then. The initial value waits as
+ * well, so a value that changes right after mount sends no request.
  */
 function useDebouncedValue(value, delayMs) {
   const [debouncedValue, setDebouncedValue] = useState();

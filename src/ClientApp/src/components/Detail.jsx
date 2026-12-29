@@ -19,7 +19,6 @@ const backLinkLayout = { alignSelf: "flex-start" };
 const noMatches = [];
 /** The search parameters for a link away from the page. The match belongs to the file that the page shows. */
 const withoutMatch = (searchParams) => withChanges(searchParams, { [SearchParams.Match]: null });
-// The spinner as far below the back link as the results page shows it below the search field.
 const loadingLayout = { mt: 14, display: "flex", justifyContent: "center" };
 // The name with its marks, and the links, which move below the name when both do not fit beside each other.
 const headerLayout = {

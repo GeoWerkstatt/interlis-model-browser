@@ -6,7 +6,6 @@
  * same place, the one the grammar lists first wins. Unlike the grammar, a string does not end at an escaped quote (\").
  */
 
-/** The kinds of token the preview colors. */
 export const TokenKind = Object.freeze({
   keyword: "keyword",
   type: "type",
