@@ -118,9 +118,14 @@ test.describe("on a wide window", () => {
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
     // 104 px: the stuck search band, 96 px high, and 8 px.
     await expect.poll(async () => (await sidebar(page).boundingBox()).y).toBe(104);
-    await expect
-      .poll(() => sidebar(page).evaluate((element) => element.scrollHeight > element.clientHeight))
-      .toBe(true);
+    const pageScroll = await page.evaluate(() => window.scrollY);
+
+    const { x, y, width } = await sidebar(page).boundingBox();
+    await page.mouse.move(x + width / 2, y + 100);
+    await page.mouse.wheel(0, 100);
+
+    await expect.poll(() => sidebar(page).evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    expect(await page.evaluate(() => window.scrollY)).toBe(pageScroll);
   });
 });
 

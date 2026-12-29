@@ -113,6 +113,9 @@ test.describe("the filter by model text of a link", () => {
     await searchFor(page, "Boden");
 
     await expect(page).toHaveURL(/\/\?query=Boden&languageElement=implication$/);
+    await expect.poll(() => requests.search.at(-1).get("query")).toBe("Boden");
+    // Both searches find the same models, so nothing tells when the second one is done: give a request time to go out.
+    await page.waitForTimeout(500);
     await expect(resultCount(page)).toHaveText("4 Modelle gefunden");
     expect(requests.code).toHaveLength(1);
   });

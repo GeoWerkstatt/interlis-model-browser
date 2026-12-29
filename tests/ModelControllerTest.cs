@@ -33,20 +33,22 @@ public class ModelControllerTest
         Assert.AreEqual("Papua New Guinea interactive Tasty Sleek navigate", model.Title);
         Assert.IsNotNull(model.ModelRepository, "ModelRepository has to be included.");
         Assert.AreEqual("white", model.ModelRepository.Name);
+
+        var expectedContent = context.Models.Where(m => m.Id == model.Id).Select(m => m.FileContent.Content).Single();
+        Assert.IsNotNull(model.FileContent, "FileContent has to be included.");
+        Assert.AreEqual(expectedContent, model.FileContent.Content);
     }
 
     [TestMethod]
     public void ModelDetailsWithCatalogs()
     {
-        var test = context.Catalogs.Take(10);
-        var test1 = context.Models.Where(m => m.Name == "Borders_Home Loan Account");
         var model = controller.ModelDetails("2abd30d77a016df846307c50a621139b", "Borders_Home Loan Account");
         Assert.AreEqual("Borders_Home Loan Account", model.Name);
         Assert.AreEqual("2abd30d77a016df846307c50a621139b", model.MD5);
         Assert.AreEqual("usr/libexec/agp.bz2", model.File);
         Assert.AreEqual("copy orange IB Regional Refined", model.Title);
         Assert.IsNotNull(model.ModelRepository, "ModelRepository has to be included.");
-        Assert.AreEqual("g7yn9ioz927y65aoioyjvb4v3b84", model.CatalogueFiles[0]);
+        CollectionAssert.AreEqual(new[] { "g7yn9ioz927y65aoioyjvb4v3b84" }, model.CatalogueFiles);
     }
 
     [TestMethod]
@@ -74,8 +76,11 @@ public class ModelControllerTest
     }
 
     [TestMethod]
-    public void ModelDetailsOnlyFindsExactMatches()
+    [DataRow("544a7e2f91f5", "Cotton_Officer", DisplayName = "Part of the MD5")]
+    [DataRow("544a7e2f91f51172f1d471dc3b3ce10c", "otton_Office", DisplayName = "Part of the name")]
+    [DataRow("544a7e2f91f51172f1d471dc3b3ce10c", "cotton_officer", DisplayName = "Name in lower case")]
+    public void ModelDetailsOnlyFindsExactMatches(string md5, string name)
     {
-        Assert.AreEqual(null, controller.ModelDetails("544a7e2f91f5", "otton_Office"));
+        Assert.AreEqual(null, controller.ModelDetails(md5, name));
     }
 }

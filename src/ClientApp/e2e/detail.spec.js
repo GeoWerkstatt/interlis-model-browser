@@ -330,7 +330,9 @@ test("goes back to the search without loading its results again", async ({ page 
   await backToSearch(page).click();
 
   await expect(resultCount(page)).toHaveText("12 Modelle gefunden");
-  // The only search request is the one from opening the page; going back takes the results from the cache.
+  // The only search request is the one from opening the page; going back takes the results from the cache. They show at
+  // once either way, so give a request in the background time to go out.
+  await page.waitForTimeout(500);
   expect(requests.search).toHaveLength(1);
 });
 

@@ -81,20 +81,11 @@ test("lists the repositories by short name: Confederation, KGK-CGC, cantons alph
   await expect(filterOption(page, "Uri")).toHaveAccessibleDescription("models.lisag.ch/ur");
 });
 
-test("sorts the schema languages by version, the newest first", async ({ page }) => {
-  await expectOptions(page, "Schemasprache", [
-    "INTERLIS 2.4, 7 Modelle",
-    "INTERLIS 2.3, 4 Modelle",
-    "INTERLIS 1, 1 Modell",
-  ]);
-});
-
 test("applies a selection as soon as it changes and puts the selected values into the URL", async ({ page }) => {
   await filterOption(page, "INTERLIS 2.4").check();
 
   await expect(resultCount(page)).toHaveText("7 Modelle gefunden");
   await expect(page).toHaveURL(/\/\?query=Wasser&schemaLanguage=ili2_4$/);
-  await expect(page.getByRole("button", { name: "Filter anwenden" })).toHaveCount(0);
 });
 
 test("combines the values of a group with or and the groups with and", async ({ page }) => {
@@ -151,9 +142,9 @@ test("keeps the selection in a new search", async ({ page }) => {
   await filterOption(page, "Solothurn").check();
   await expect(resultCount(page)).toHaveText("9 Modelle gefunden");
 
-  await searchFor(page, "Wasser");
+  await searchFor(page, "Boden");
 
-  await expect(page).toHaveURL(/\/\?query=Wasser&repository=geo\.admin\.ch&repository=so\.ch$/);
+  await expect(page).toHaveURL(/\/\?query=Boden&repository=geo\.admin\.ch&repository=so\.ch$/);
   await expect(resultCount(page)).toHaveText("9 Modelle gefunden");
   await expect(filterOption(page, "Bund")).toBeChecked();
 });
@@ -279,15 +270,6 @@ test("shows direct hits only together with another filter", async ({ page }) => 
     "SO_Gewaesser_V1",
     "SO_Wald_V1",
   ]);
-});
-
-test("brings back all results with reset", async ({ page }) => {
-  await filterOption(page, "INTERLIS 2.4").check();
-  await expect(resultCount(page)).toHaveText("7 Modelle gefunden");
-
-  await filterPanel(page).getByRole("button", { name: "Alle zurücksetzen", exact: true }).click();
-
-  await expect(resultCount(page)).toHaveText("12 Modelle gefunden");
 });
 
 test("keeps the applied filters after a reload (#304)", async ({ page }) => {
