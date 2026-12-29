@@ -104,6 +104,7 @@ export function Filter({
   const counts = useMemo(() => countOptions(models, countedFilter), [models, countedFilter]);
   const [collapsedGroups, setCollapsedGroups] = useState(() => initiallyCollapsedGroups(filter));
   const groups = useRef(null);
+  const ownTextField = useRef(null);
   const keepFocus = useKeptFocus(groups);
   const inDrawer = variant === "drawer";
 
@@ -111,6 +112,14 @@ export function Filter({
   const reset = () => {
     titleRef.current?.focus();
     onReset();
+  };
+
+  // The button promises the results of what the drawer shows, so it also applies an own text that is typed only. It stays
+  // open for a text that the search would refuse, and the field says why. A closed group has no field.
+  const showResults = () => {
+    if (ownTextField.current?.apply() ?? true) {
+      onClose();
+    }
   };
 
   // Only the group the reader toggles is stored, so a group a link opened keeps its own stored state.
@@ -188,6 +197,7 @@ export function Filter({
           selectedCount={selectionCountsOf(filter).modelText}
           onElementsChange={changeParam(ResultFilterParams.LanguageElements)}
           onTextChange={changeParam(ResultFilterParams.ModelText)}
+          textFieldRef={ownTextField}
         />
         <UpdatedFilter
           {...groupProps("updated")}
@@ -214,7 +224,7 @@ export function Filter({
           <Button variant="outlined" disabled={!isFiltered} onClick={reset}>
             {t("reset")}
           </Button>
-          <Button variant="contained" onClick={onClose} sx={{ flex: 1 }}>
+          <Button variant="contained" onClick={showResults} sx={{ flex: 1 }}>
             {t("show-results")}
           </Button>
         </Box>

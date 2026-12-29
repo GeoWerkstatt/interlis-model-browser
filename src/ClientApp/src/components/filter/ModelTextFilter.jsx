@@ -16,6 +16,7 @@ const SHORT_LIST_LENGTH = 4;
  *
  * `selected` holds the keys of the ticked elements and `modelText` the own text or null; onElementsChange and
  * onTextChange get their new values. `selectedCount` is the number that the heading shows.
+ * `textFieldRef` is the ref of the field (ModelTextField).
  */
 export function ModelTextFilter({
   selected,
@@ -25,6 +26,7 @@ export function ModelTextFilter({
   onToggle,
   onElementsChange,
   onTextChange,
+  textFieldRef,
 }) {
   const { t } = useTranslation("common");
   const options = useMemo(
@@ -50,7 +52,7 @@ export function ModelTextFilter({
         term=""
         onToggle={(key, isChecked) => onElementsChange(toggleValue(selected, key, isChecked))}
       />
-      <ModelTextField value={modelText} onChange={onTextChange} />
+      <ModelTextField ref={textFieldRef} value={modelText} onChange={onTextChange} />
     </FilterSection>
   );
 }

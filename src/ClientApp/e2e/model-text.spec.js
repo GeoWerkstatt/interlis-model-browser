@@ -262,6 +262,36 @@ test.describe("a change of the texts", () => {
   });
 });
 
+test.describe("the page scrolled past its header", () => {
+  for (const view of ["list", "table"]) {
+    test(`stays where it is while the text search runs, with the ${view}`, async ({ page }) => {
+      let releaseResponse;
+      const responseHeld = new Promise((resolve) => (releaseResponse = resolve));
+      await mockApi(page, {
+        code: async () => {
+          await responseHeld;
+          return { json: fourModels };
+        },
+      });
+      await page.setViewportSize({ width: 1280, height: 600 });
+      await page.goto(`/?query=Wasser&view=${view}`);
+      await expect(resultCount(page)).toHaveText("12 Modelle gefunden");
+      await page.evaluate(() => window.scrollTo(0, 150));
+      const places = () =>
+        filterPanel(page).evaluate((panel) => ({ scroll: window.scrollY, filter: panel.getBoundingClientRect().top }));
+      const placesBefore = await places();
+
+      await page.getByRole("checkbox", { name: "BAG OF", exact: true }).evaluate((box) => box.click());
+
+      await expect(page.getByRole("progressbar")).toBeInViewport();
+      await expect(modelLinks(page)).toHaveCount(0);
+      expect(await places()).toEqual(placesBefore);
+      releaseResponse();
+      await expect(resultCount(page)).toHaveText("4 Modelle gefunden");
+    });
+  }
+});
+
 test.describe("a new search from the search field", () => {
   test("loads a failed text search again", async ({ page }) => {
     let isDown = true;
@@ -616,6 +646,33 @@ test.describe("in a narrow window", () => {
     await expect(filterPanel(page)).toHaveCount(0);
     await expect(filterButton(page)).toBeFocused();
     await expect(resultCount(page)).toHaveText("4 Modelle gefunden");
+  });
+
+  test("applies a typed own text with the button that shows the results", async ({ page }) => {
+    await mockApi(page, answerFourModels);
+    await page.goto("/?query=Wasser");
+    await openFilter(page);
+    await ownText(page).fill("BAG");
+
+    await filterPanel(page).getByRole("button", { name: "Resultate anzeigen" }).click();
+
+    await expect(filterPanel(page)).toHaveCount(0);
+    await expect(page).toHaveURL(/\/\?query=Wasser&modelText=BAG$/);
+    await expect(resultCount(page)).toHaveText("4 Modelle gefunden");
+    await expect(filterButton(page)).toBeFocused();
+  });
+
+  test("stays open for a typed text that is too short, and says why", async ({ page }) => {
+    await mockApi(page, answerFourModels);
+    await page.goto("/?query=Wasser");
+    await openFilter(page);
+    await ownText(page).fill("=");
+
+    await filterPanel(page).getByRole("button", { name: "Resultate anzeigen" }).click();
+
+    await expect(ownText(page)).toBeFocused();
+    await expect(ownText(page)).toHaveAccessibleDescription("Mindestens 2 Zeichen eingeben.");
+    await expect(page).toHaveURL(/\/\?query=Wasser$/);
   });
 
   test("keeps the drawer open on Escape only while the field holds unapplied text", async ({ page }) => {

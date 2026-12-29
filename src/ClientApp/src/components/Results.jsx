@@ -66,6 +66,11 @@ const tableLayout = { mt: 6 };
 // A table without models to show stays mounted, as its columns and its sorting live in it: invisible, out of reach and
 // without height. The box inside keeps the size of the table, which the grid asks of its container.
 const hiddenTableLayout = { visibility: "hidden", height: 0, overflow: "hidden" };
+// While the model texts are searched, the models of before keep their place, invisible: a page that got shorter would
+// scroll and push the filter sidebar up. The spinner takes no room of its own then and stays in view.
+const heldLayout = { visibility: "hidden", opacity: 0 };
+const heldTableLayout = { ...tableLayout, ...heldLayout };
+const heldSpinnerLayout = { position: "sticky", top: "25vh", height: 0 };
 
 // From md on, the filter is a sidebar beside the results, 296 px wide and 32 px from them. Where the search band sticks,
 // it sticks 8 px below the band and scrolls on its own when taller than the window, 24 px short of its lower edge.
@@ -188,6 +193,7 @@ export function Results({ models, modelsQuery, repositoryTree, failed, announcer
   const isFilteredOut =
     canFilter && !isCodeSearchLoading && !codeSearchFailed && models?.length > 0 && filteredModels.length === 0;
   const showsModels = !isCodeSearchLoading && filteredModels.length > 0;
+  const holdsModels = isCodeSearchLoading && filteredModels.length > 0;
 
   const showsTable = searchParams.get(SearchParams.View) === TABLE_VIEW;
   const pageSize = showsTable ? readTablePageSize(searchParams) : LIST_PAGE_SIZE;
@@ -375,6 +381,7 @@ export function Results({ models, modelsQuery, repositoryTree, failed, announcer
       ? t("searching")
       : `${filteredModels.length} ${t("models-found", { count: filteredModels.length })}`;
   };
+  const tableBoxLayout = (showsModels && tableLayout) || (holdsModels && heldTableLayout) || hiddenTableLayout;
   const title = titleOf();
   const hint = isCodeSearchLoading ? "" : hintOf(models, filteredModels, { failed, codeSearchFailed }, t);
   const spinner = (
@@ -463,7 +470,7 @@ export function Results({ models, modelsQuery, repositoryTree, failed, announcer
             onReset={resetFromResults}
           />
         )}
-        {isCodeSearchLoading && spinner}
+        {isCodeSearchLoading && <Box sx={holdsModels ? heldSpinnerLayout : undefined}>{spinner}</Box>}
         {hint && <Typography sx={{ mt: 6, color: "text.secondary" }}>{hint}</Typography>}
         {isFilteredOut && (
           <Button variant="contained" onClick={resetFromResults} sx={{ mt: 4 }}>
@@ -471,7 +478,7 @@ export function Results({ models, modelsQuery, repositoryTree, failed, announcer
           </Button>
         )}
         {showsTable && models?.length > 0 && (
-          <Box sx={showsModels ? tableLayout : hiddenTableLayout} inert={!showsModels}>
+          <Box sx={tableBoxLayout} inert={!showsModels}>
             <div>
               <DataGrid
                 rows={filteredModels}
@@ -497,8 +504,8 @@ export function Results({ models, modelsQuery, repositoryTree, failed, announcer
             </div>
           </Box>
         )}
-        {showsModels && !showsTable && (
-          <>
+        {(showsModels || holdsModels) && !showsTable && (
+          <Box sx={holdsModels ? heldLayout : undefined} inert={holdsModels}>
             <Box component="ol" sx={listLayout}>
               {filteredModels.slice((page - 1) * pageSize, page * pageSize).map((model) => (
                 <ResultCard key={model.id} model={model} detailLocation={detailLocation(model, searchParams)} />
@@ -513,7 +520,7 @@ export function Results({ models, modelsQuery, repositoryTree, failed, announcer
                 onChange={(event, newPage) => showPage(newPage)}
               />
             )}
-          </>
+          </Box>
         )}
       </Box>
     </Box>

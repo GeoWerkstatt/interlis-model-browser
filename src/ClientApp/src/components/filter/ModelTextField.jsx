@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useId, useImperativeHandle, useRef, useState } from "react";
 import { Box, IconButton, InputAdornment, TextField, Tooltip, Typography } from "@mui/material";
 import ArrowForwardRoundedIcon from "@mui/icons-material/ArrowForwardRounded";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
@@ -19,8 +19,11 @@ const nothingTyped = (value) => ({ text: null, over: value, refusal: 0 });
  * the other button empties the field and removes the text. `value` is the applied text or null, and onChange gets the
  * new one. A text that the search would refuse is not applied, and a message says why. Escape returns from a text that
  * is not applied to the applied one, and then does nothing else, such as closing the drawer around the field.
+ *
+ * `ref` gets the function `apply`, which does the same as Enter for a control outside the field and returns whether the
+ * text was applied. If not, the focus goes to the field, beside the message.
  */
-export function ModelTextField({ value, onChange }) {
+export function ModelTextField({ ref, value, onChange }) {
   const { t } = useTranslation("common");
   const inputId = useId();
   const messageId = useId();
@@ -41,14 +44,22 @@ export function ModelTextField({ value, onChange }) {
     }
   };
 
-  const apply = (event) => {
-    event.preventDefault();
+  const apply = () => {
     const newValue = text.trim();
-    if (newValue === "" || isSearchText(newValue)) {
+    const isAccepted = newValue === "" || isSearchText(newValue);
+    if (isAccepted) {
       changeTo(newValue || null);
     } else {
       setTyped({ text, over: value, refusal: typed.refusal + 1 });
+      input.current?.focus();
     }
+    return isAccepted;
+  };
+  useImperativeHandle(ref, () => ({ apply }));
+
+  const submit = (event) => {
+    event.preventDefault();
+    apply();
   };
 
   // The button goes away with the text, so the focus moves on to the field.
@@ -67,7 +78,7 @@ export function ModelTextField({ value, onChange }) {
   };
 
   return (
-    <Box component="form" noValidate onSubmit={apply}>
+    <Box component="form" noValidate onSubmit={submit}>
       <Typography component="label" htmlFor={inputId} variant="caption" sx={labelLayout}>
         {t("own-text")}
       </Typography>
