@@ -34,11 +34,13 @@ export function ModelPreview({ fileName, content, textSearch }) {
   const scroller = useRef(null);
   // As the page was opened: the buttons set the parameter too, but the reader is at the preview then.
   const [opensAtPreview] = useState(() => !!content && textSearch !== null && searchParams.has(SearchParams.Match));
-  useMatchScroll({ card, heading, scroller, match: matches[currentMatch - 1], opensAtPreview });
+  const requestJump = useMatchScroll({ card, heading, scroller, match: matches[currentMatch - 1], opensAtPreview });
 
   // The way back stays one step, however many matches a reader looks at.
-  const jumpTo = (match) =>
+  const jumpTo = (match) => {
+    requestJump();
     setSearchParams(withChanges(searchParams, { [SearchParams.Match]: match }), { replace: true });
+  };
 
   const matchControl = content && textSearch && (
     <MatchControl id={statusId} textSearch={textSearch} currentMatch={currentMatch} onJump={jumpTo} />

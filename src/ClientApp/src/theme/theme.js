@@ -369,6 +369,7 @@ const themeOptions = {
           "&[aria-disabled=true]": {
             color: color.border.strong,
             cursor: "default",
+            "@media (forced-colors: active)": { color: "GrayText" },
             "&:hover": { backgroundColor: "transparent" },
           },
           variants: [

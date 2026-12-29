@@ -209,13 +209,12 @@ test.describe("the current match", () => {
 
 test.describe("the links", () => {
   const openResults = async (page, params = "") => {
-    const requests = await mockApi(page, {
+    await mockApi(page, {
       ...answer(threeLines),
       code: () => ({ json: codeResult(codeFile(["Wasser"], { matchCount: 3 })) }),
     });
     await page.goto(`/${search}${params}`);
-    await expect(resultCards(page)).toHaveCount(1);
-    return requests;
+    await expect(page.getByRole("link", { name: "Wasser", exact: true })).toBeVisible();
   };
   const detailUrl = (params = "") => new RegExp(`${wasser}\\?query=Wasser&modelText=CONSTRAINT${params}$`);
 
@@ -234,11 +233,7 @@ test.describe("the links", () => {
 
   for (const view of ["", "&view=table"]) {
     test(`have no match behind the model name${view && " in the table"}`, async ({ page }) => {
-      await mockApi(page, {
-        ...answer(threeLines),
-        code: () => ({ json: codeResult(codeFile(["Wasser"], { matchCount: 3 })) }),
-      });
-      await page.goto(`/${search}${view}&match=3`);
+      await openResults(page, `${view}&match=3`);
 
       await page.getByRole("link", { name: "Wasser", exact: true }).click();
 
@@ -402,6 +397,72 @@ test.describe("the jump control", () => {
     });
   }
 
+  test("shows a disabled button as such in contrast mode", async ({ page }) => {
+    await page.emulateMedia({ forcedColors: "active" });
+    await mockApi(page, answer(threeLines));
+    const colorOf = (button) => button.evaluate((element) => getComputedStyle(element).color);
+
+    await page.goto(wasser + search);
+
+    await expect(previousButton(page)).toBeDisabled();
+    expect(await colorOf(previousButton(page))).not.toBe(await colorOf(nextButton(page)));
+  });
+
+  for (const { locale, title, position: positionText, nothing, failure } of [
+    {
+      locale: "de",
+      title: "Modellvorschau",
+      position: "Fundstelle 888 von 999",
+      nothing: "Keine Fundstelle",
+      failure: "Suche im Modelltext fehlgeschlagen",
+    },
+    {
+      locale: "fr",
+      title: "Aperçu du modèle",
+      position: "Occurrence 888 sur 999",
+      nothing: "Aucune occurrence",
+      failure: "Échec de la recherche dans le texte du modèle",
+    },
+    {
+      locale: "it",
+      title: "Anteprima del modello",
+      position: "Occorrenza 888 di 999",
+      nothing: "Nessuna occorrenza",
+      failure: "Ricerca nel testo del modello non riuscita",
+    },
+  ]) {
+    test.describe(`in a window 320 px wide in ${locale}`, () => {
+      test.use({ locale, viewport: { width: 320, height: 800 } });
+
+      const manyMatches = answer(Array(999).fill("CONSTRAINT;").join("\n"));
+      for (const { text, matches, buttonCount } of [
+        { text: positionText, matches: manyMatches.matches, buttonCount: 3 },
+        { text: nothing, matches: () => ({ json: [] }), buttonCount: 1 },
+        { text: failure, matches: () => ({ status: 500 }), buttonCount: 1 },
+      ]) {
+        test(`fits with "${text}"`, async ({ page }) => {
+          await mockApi(page, { ...manyMatches, matches });
+          await page.goto(`${wasser}${search}&match=888`);
+          const card = page.getByRole("region", { name: title }).locator("..");
+          const buttons = card.getByRole("button");
+          await expect(card.getByText(text)).toBeVisible();
+          await expect(buttons).toHaveCount(buttonCount);
+          await page.evaluate(() => document.fonts.ready);
+
+          expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+          const outer = await card.boundingBox();
+          for (const element of [card.getByText(text), ...(await buttons.all())]) {
+            const inner = await element.boundingBox();
+            expect(inner.x).toBeGreaterThanOrEqual(outer.x);
+            expect(inner.x + inner.width).toBeLessThanOrEqual(outer.x + outer.width);
+            expect(inner.y).toBeGreaterThanOrEqual(outer.y);
+            expect(inner.y + inner.height).toBeLessThanOrEqual(outer.y + outer.height);
+          }
+        });
+      }
+    });
+  }
+
   test.describe("while the copy button tells its outcome", () => {
     test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
@@ -528,7 +589,7 @@ test.describe("the page", () => {
     await expect(heading(page)).toBeFocused();
     // The hidden part is an element of its own, which the description may set off with a space.
     await expect(heading(page)).toHaveAccessibleDescription(/^Fundstelle 2 von 3 ?, Zeile 200$/);
-    expect(await cardTop(page)).toBeCloseTo(windowGap, 0);
+    await expect.poll(() => cardTop(page)).toBeCloseTo(windowGap, 0);
     await page.keyboard.press("Tab");
     await expect(previousButton(page)).toBeFocused();
 
@@ -544,7 +605,7 @@ test.describe("the page", () => {
     await page.goto(`${wasser}${search}&match=2`);
 
     await expect(heading(page)).toHaveAccessibleDescription("Suche im Modelltext fehlgeschlagen");
-    expect(await cardTop(page)).toBeCloseTo(windowGap, 0);
+    await expect.poll(() => cardTop(page)).toBeCloseTo(windowGap, 0);
   });
 
   test("opens at the preview from a snippet, also with the model in the cache", async ({ page }) => {
@@ -575,6 +636,26 @@ test.describe("the page", () => {
 
     // Playwright's own click would scroll the link into view.
     await nameLink.evaluate((link) => link.click());
+
+    await expect(modelName(page)).toHaveText("Wasser");
+    expect(await pageScroll(page)).toBe(0);
+  });
+
+  test("opens at its top behind the chip of a referenced model, also with the model in the cache", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 400 });
+    await mockApi(page);
+    await page.goto("/?query=Wasser");
+    // Links only, so both detail pages are opened by the same type of navigation.
+    await page.getByRole("link", { name: "Wasser", exact: true }).click();
+    await expect(modelName(page)).toHaveText("Wasser");
+    await page.getByRole("link", { name: "Zurück zur Suche" }).click();
+    await page.getByRole("link", { name: "Wasser_Leitungen_V1", exact: true }).click();
+    await expect(modelName(page)).toHaveText("Wasser_Leitungen_V1");
+    await page.evaluate(() => window.scrollTo(0, 300));
+    expect(await pageScroll(page)).toBe(300);
+
+    // Playwright's own click could scroll the chip into view.
+    await page.getByRole("button", { name: "Wasser", exact: true }).evaluate((chip) => chip.click());
 
     await expect(modelName(page)).toHaveText("Wasser");
     expect(await pageScroll(page)).toBe(0);

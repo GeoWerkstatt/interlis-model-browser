@@ -62,13 +62,17 @@ const showPreview = (card) => card.scrollIntoView({ block: "start", behavior: "i
 
 /**
  * Scrolls the model preview to `match`, a match of `GET /model/{md5}/{name}/matches`, when it shows and whenever
- * another one becomes the current one, at once and before the browser paints. The page follows only when the match would
- * else be outside the window after a jump. With `opensAtPreview`, the page shows from the preview on, and the heading
- * takes the focus, so the next Tab reaches the buttons beside it. `card`, `heading` and `scroller` are refs; there is
- * no scroller without a file and no match when nothing was found.
+ * another one becomes the current one, at once and before the browser paints. Once the web fonts have loaded, the code
+ * scrolls sideways a second time if their letters, of another width, moved the match out of view. With
+ * `opensAtPreview`, the page shows from the preview on, and the heading takes the focus, so the next Tab reaches the
+ * buttons beside it. `card`, `heading` and `scroller` are refs; there is no scroller without a file and no match when
+ * nothing was found.
+ *
+ * Returns a function to call when the reader asks for another match. Only then does the page follow, if the match would
+ * else be outside the window; matches that change by themselves, as after a new request, leave the page where it is.
  */
 export function useMatchScroll({ card, heading, scroller, match, opensAtPreview }) {
-  const shownMatch = useRef(null);
+  const isJumpRequested = useRef(false);
 
   useLayoutEffect(() => {
     if (opensAtPreview) {
@@ -78,8 +82,8 @@ export function useMatchScroll({ card, heading, scroller, match, opensAtPreview 
   }, [card, heading, opensAtPreview]);
 
   useLayoutEffect(() => {
-    const isJump = shownMatch.current !== null && shownMatch.current !== match;
-    shownMatch.current = match ?? null;
+    const isJump = isJumpRequested.current;
+    isJumpRequested.current = false;
     const mark = scroller.current?.querySelector("mark[aria-current=true]");
     // The file can have changed since it was searched and lack the match.
     if (!match || !mark) {
@@ -93,4 +97,8 @@ export function useMatchScroll({ card, heading, scroller, match, opensAtPreview 
     }
     return scrollToColumnWithFonts(scroller.current, lineNumbers, mark);
   }, [card, scroller, match]);
+
+  return () => {
+    isJumpRequested.current = true;
+  };
 }

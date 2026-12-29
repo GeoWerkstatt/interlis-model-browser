@@ -5,9 +5,9 @@ import { searchResult } from "../fixtures/searchResult.js";
  * Stubs every backend endpoint the SPA calls, so the specs run against the Vite dev server alone and a
  * forgotten stub never reaches the Vite proxy.
  *
- * A handler gets the request's query parameters (the model handler: md5 and name; the matches handler: also md5
- * and name after them) and returns the options for
- * `route.fulfill`, for example `{ json }` or `{ status: 204 }`. It may return a promise to delay the response.
+ * A handler gets the request's query parameters and returns the options for `route.fulfill`, for example `{ json }` or
+ * `{ status: 204 }`. The model handler gets md5 and name instead, the matches handler gets them after the parameters. A
+ * handler may return a promise to delay the response.
  *
  * Returns the recorded requests per endpoint, so a spec can check what the app sends, for example the filters
  * of an embedded link.
